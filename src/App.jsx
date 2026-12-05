@@ -2,11 +2,65 @@
 import { useState } from 'react'
 import './App.css'
 
+import adidasLogo from './assets/logos/adidas.png'
+import amazonLogo from './assets/logos/amazon.png'
+import appleLogo from './assets/logos/apple.png'
+import mcdonaldsLogo from './assets/logos/mcdonalds.png'
+import nikeLogo from './assets/logos/nike.png'
+
+const logoQuestions = [
+  { name: 'Adidas', image: adidasLogo },
+  { name: 'Amazon', image: amazonLogo },
+  { name: 'Apple', image: appleLogo },
+  { name: "McDonald's", image: mcdonaldsLogo },
+  { name: 'Nike', image: nikeLogo },
+]
+
+const difficulties = [
+  {
+    name: 'Easy',
+    level: 'LEVEL 01',
+    coins: 10,
+    description: 'Warm up with familiar brands and recognizable logos.',
+    icon: '🟢',
+  },
+  {
+    name: 'Medium',
+    level: 'LEVEL 02',
+    coins: 25,
+    description: 'Put your brand knowledge to the test with a tougher challenge.',
+    icon: '🟡',
+  },
+  {
+    name: 'Hard',
+    level: 'LEVEL 03',
+    coins: 50,
+    description: 'Only true logo masters can conquer this challenge.',
+    icon: '🔴',
+  },
+]
+
+function normalizeAnswer(answer) {
+  return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
 function App() {
   const [screen, setScreen] = useState('home')
   const [selectedMode, setSelectedMode] = useState('')
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
+
+  const [questionIndex, setQuestionIndex] = useState(0)
+  const [attempts, setAttempts] = useState(0)
+  const [answer, setAnswer] = useState('')
+  const [result, setResult] = useState('')
+  const [coins, setCoins] = useState(0)
+  const [questionNumber, setQuestionNumber] = useState(1)
+
+  const currentQuestion = logoQuestions[questionIndex]
+  const selectedLevel = difficulties.find(
+    (difficulty) => difficulty.name === selectedDifficulty
+  )
 
   const chooseMode = (mode) => {
     setSelectedMode(mode)
@@ -31,29 +85,59 @@ function App() {
     }
   }
 
-  const difficulties = [
-    {
-      name: 'Easy',
-      level: 'LEVEL 01',
-      coins: 10,
-      description: 'Warm up with familiar brands and recognizable logos.',
-      icon: '🟢',
-    },
-    {
-      name: 'Medium',
-      level: 'LEVEL 02',
-      coins: 25,
-      description: 'Put your brand knowledge to the test with a tougher challenge.',
-      icon: '🟡',
-    },
-    {
-      name: 'Hard',
-      level: 'LEVEL 03',
-      coins: 50,
-      description: 'Only true logo masters can conquer this challenge.',
-      icon: '🔴',
-    },
-  ]
+  const startQuiz = () => {
+    setQuestionIndex(0)
+    setQuestionNumber(1)
+    setAttempts(0)
+    setAnswer('')
+    setResult('')
+    setCoins(0)
+    setNotice('')
+    setScreen('quiz')
+  }
+
+  const submitAnswer = (event) => {
+    event.preventDefault()
+
+    if (!answer.trim() || result === 'correct' || result === 'failed') {
+      return
+    }
+
+    if (
+      normalizeAnswer(answer) ===
+      normalizeAnswer(currentQuestion.name)
+    ) {
+      setResult('correct')
+      setCoins((previousCoins) => previousCoins + selectedLevel.coins)
+    } else {
+      const newAttempts = attempts + 1
+      setAttempts(newAttempts)
+      setResult(newAttempts >= 5 ? 'failed' : 'incorrect')
+    }
+  }
+
+  const nextQuestion = () => {
+    const nextIndex = (questionIndex + 1) % logoQuestions.length
+
+    setQuestionIndex(nextIndex)
+    setQuestionNumber((previous) => previous + 1)
+    setAttempts(0)
+    setAnswer('')
+    setResult('')
+  }
+
+  const returnToMainMenu = () => {
+    setScreen('home')
+    setSelectedMode('')
+    setSelectedDifficulty('')
+    setQuestionIndex(0)
+    setQuestionNumber(1)
+    setAttempts(0)
+    setAnswer('')
+    setResult('')
+    setCoins(0)
+    setNotice('')
+  }
 
   return (
     <div className="app">
@@ -62,7 +146,6 @@ function App() {
           <span className="brand-icon">⚡</span>
           LogoRush
         </div>
-
         <div className="nav-tag">THE ULTIMATE LOGO CHALLENGE</div>
       </nav>
 
@@ -93,18 +176,9 @@ function App() {
             </button>
 
             <div className="features">
-              <div>
-                <strong>01</strong>
-                <span>GUESS LOGOS</span>
-              </div>
-              <div>
-                <strong>02</strong>
-                <span>EARN COINS</span>
-              </div>
-              <div>
-                <strong>03</strong>
-                <span>BE THE CHAMPION</span>
-              </div>
+              <div><strong>01</strong><span>GUESS LOGOS</span></div>
+              <div><strong>02</strong><span>EARN COINS</span></div>
+              <div><strong>03</strong><span>BE THE CHAMPION</span></div>
             </div>
           </div>
 
@@ -129,13 +203,7 @@ function App() {
               <span className="live-dot"></span>
               CHOOSE YOUR EXPERIENCE
             </div>
-
-            <h1>
-              SELECT YOUR
-              <br />
-              <span>GAME MODE</span>
-            </h1>
-
+            <h1>SELECT YOUR<br /><span>GAME MODE</span></h1>
             <p className="description">
               Play solo and beat your own records, or challenge
               someone in a real-time logo battle.
@@ -155,13 +223,11 @@ function App() {
                 Test your brand knowledge, earn coins, unlock hints
                 and conquer three difficulty levels.
               </p>
-
               <div className="mode-details">
                 <span>🎯 Easy / Medium / Hard</span>
                 <span>🪙 Earn coins & rewards</span>
                 <span>🏆 Beat your high score</span>
               </div>
-
               <div className="mode-select">
                 {selectedMode === 'single' ? 'SELECTED ✓' : 'SELECT MODE →'}
               </div>
@@ -179,13 +245,11 @@ function App() {
                 Invite a friend, join a private room and race to
                 identify the same logos before the timer runs out.
               </p>
-
               <div className="mode-details">
                 <span>👥 Private game rooms</span>
                 <span>⏱️ 60-second challenges</span>
                 <span>🔥 Real-time competition</span>
               </div>
-
               <div className="mode-select">
                 {selectedMode === 'two' ? 'SELECTED ✓' : 'SELECT MODE →'}
               </div>
@@ -200,22 +264,21 @@ function App() {
                   ? 'Single Player mode selected'
                   : 'Two Player mode selected'}
               </p>
-
               <button className="continue-button" onClick={continueMode}>
                 CONTINUE <span>→</span>
               </button>
-
               {notice && <div className="mode-notice">{notice}</div>}
             </div>
           )}
         </main>
-      ) : (
+      ) : screen === 'difficulty' ? (
         <main className="difficulty-screen">
           <button
             className="back-button"
             onClick={() => {
               setScreen('modes')
               setSelectedDifficulty('')
+              setNotice('')
             }}
           >
             ← BACK TO MODES
@@ -226,13 +289,7 @@ function App() {
               <span className="live-dot"></span>
               SINGLE PLAYER
             </div>
-
-            <h1>
-              CHOOSE YOUR
-              <br />
-              <span>DIFFICULTY</span>
-            </h1>
-
+            <h1>CHOOSE YOUR<br /><span>DIFFICULTY</span></h1>
             <p className="description">
               Pick your challenge. The harder the level, the bigger
               the coin reward!
@@ -253,13 +310,11 @@ function App() {
                 <div className="mode-number">{difficulty.level}</div>
                 <h2>{difficulty.name}</h2>
                 <p>{difficulty.description}</p>
-
                 <div className="difficulty-reward">
                   <span>🪙</span>
                   <strong>{difficulty.coins} COINS</strong>
                   <small>PER CORRECT ANSWER</small>
                 </div>
-
                 <div className="mode-select">
                   {selectedDifficulty === difficulty.name
                     ? 'SELECTED ✓'
@@ -275,19 +330,92 @@ function App() {
                 <span className="live-dot"></span>
                 {selectedDifficulty} difficulty selected
               </p>
-
-              <button
-                className="continue-button"
-                onClick={() =>
-                  setNotice(
-                    `${selectedDifficulty} difficulty selected! The quiz screen is our next step.`
-                  )
-                }
-              >
-                CONTINUE <span>→</span>
+              <button className="continue-button" onClick={startQuiz}>
+                START QUIZ <span>→</span>
               </button>
+            </div>
+          )}
+        </main>
+      ) : (
+        <main className="quiz-screen">
+          <div className="quiz-topbar">
+            <span>QUESTION {questionNumber}</span>
+            <span>ATTEMPTS: {attempts}/5</span>
+          </div>
 
-              {notice && <div className="mode-notice">{notice}</div>}
+          <div className="quiz-stats">
+            <span>LEVEL: {selectedDifficulty.toUpperCase()}</span>
+            <span>🪙 {coins} COINS</span>
+          </div>
+
+          <div className="quiz-logo-box">
+            <img
+              src={currentQuestion.image}
+              alt="Guess the brand logo"
+              className="quiz-logo"
+            />
+          </div>
+
+          <form onSubmit={submitAnswer} className="answer-form">
+            <label htmlFor="brand-answer">YOUR ANSWER</label>
+            <input
+              id="brand-answer"
+              type="text"
+              value={answer}
+              onChange={(event) => setAnswer(event.target.value)}
+              placeholder="Type brand name here..."
+              disabled={result === 'correct' || result === 'failed'}
+              autoComplete="off"
+            />
+
+            <button
+              className="submit-answer"
+              type="submit"
+              disabled={
+                !answer.trim() ||
+                result === 'correct' ||
+                result === 'failed'
+              }
+            >
+              SUBMIT ANSWER →
+            </button>
+          </form>
+
+          {result === 'correct' && (
+            <div className="quiz-feedback success">
+              CORRECT! +{selectedLevel.coins} COINS 🎉
+            </div>
+          )}
+
+          {result === 'incorrect' && (
+            <div className="quiz-feedback">
+              INCORRECT! Try again. {5 - attempts} attempts left.
+            </div>
+          )}
+
+          {result === 'failed' && (
+            <div className="quiz-feedback failed">
+              FAILED! The correct answer was {currentQuestion.name}.
+            </div>
+          )}
+
+          {!result && (
+            <div className="quiz-feedback">
+              {5 - attempts} attempts remaining. Make every guess count!
+            </div>
+          )}
+
+          {(result === 'correct' || result === 'failed') && (
+            <div className="quiz-actions">
+              <button className="continue-button" onClick={nextQuestion}>
+                NEXT QUESTION →
+              </button>
+              <button
+                className="main-menu-button"
+                onClick={returnToMainMenu}
+              >
+                MAIN MENU
+              </button>
             </div>
           )}
         </main>
