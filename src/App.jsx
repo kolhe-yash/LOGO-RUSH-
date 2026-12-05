@@ -5,6 +5,7 @@ import './App.css'
 function App() {
   const [screen, setScreen] = useState('home')
   const [selectedMode, setSelectedMode] = useState('')
+  const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
 
   const chooseMode = (mode) => {
@@ -15,8 +16,44 @@ function App() {
   const goBack = () => {
     setScreen('home')
     setSelectedMode('')
+    setSelectedDifficulty('')
     setNotice('')
   }
+
+  const continueMode = () => {
+    if (selectedMode === 'single') {
+      setScreen('difficulty')
+      setNotice('')
+    } else {
+      setNotice(
+        'Two Player selected! Private room setup will be built in a later step.'
+      )
+    }
+  }
+
+  const difficulties = [
+    {
+      name: 'Easy',
+      level: 'LEVEL 01',
+      coins: 10,
+      description: 'Warm up with familiar brands and recognizable logos.',
+      icon: '🟢',
+    },
+    {
+      name: 'Medium',
+      level: 'LEVEL 02',
+      coins: 25,
+      description: 'Put your brand knowledge to the test with a tougher challenge.',
+      icon: '🟡',
+    },
+    {
+      name: 'Hard',
+      level: 'LEVEL 03',
+      coins: 50,
+      description: 'Only true logo masters can conquer this challenge.',
+      icon: '🔴',
+    },
+  ]
 
   return (
     <div className="app">
@@ -81,7 +118,7 @@ function App() {
             <div className="floating-tag tag-two">🏆 BIG REWARDS</div>
           </div>
         </main>
-      ) : (
+      ) : screen === 'modes' ? (
         <main className="mode-screen">
           <button className="back-button" onClick={goBack}>
             ← BACK TO HOME
@@ -163,18 +200,93 @@ function App() {
                   ? 'Single Player mode selected'
                   : 'Two Player mode selected'}
               </p>
+
+              <button className="continue-button" onClick={continueMode}>
+                CONTINUE <span>→</span>
+              </button>
+
+              {notice && <div className="mode-notice">{notice}</div>}
+            </div>
+          )}
+        </main>
+      ) : (
+        <main className="difficulty-screen">
+          <button
+            className="back-button"
+            onClick={() => {
+              setScreen('modes')
+              setSelectedDifficulty('')
+            }}
+          >
+            ← BACK TO MODES
+          </button>
+
+          <div className="mode-heading">
+            <div className="eyebrow">
+              <span className="live-dot"></span>
+              SINGLE PLAYER
+            </div>
+
+            <h1>
+              CHOOSE YOUR
+              <br />
+              <span>DIFFICULTY</span>
+            </h1>
+
+            <p className="description">
+              Pick your challenge. The harder the level, the bigger
+              the coin reward!
+            </p>
+          </div>
+
+          <div className="difficulty-cards">
+            {difficulties.map((difficulty) => (
+              <button
+                key={difficulty.name}
+                className={`difficulty-card ${
+                  selectedDifficulty === difficulty.name ? 'selected' : ''
+                }`}
+                onClick={() => setSelectedDifficulty(difficulty.name)}
+                aria-pressed={selectedDifficulty === difficulty.name}
+              >
+                <div className="difficulty-icon">{difficulty.icon}</div>
+                <div className="mode-number">{difficulty.level}</div>
+                <h2>{difficulty.name}</h2>
+                <p>{difficulty.description}</p>
+
+                <div className="difficulty-reward">
+                  <span>🪙</span>
+                  <strong>{difficulty.coins} COINS</strong>
+                  <small>PER CORRECT ANSWER</small>
+                </div>
+
+                <div className="mode-select">
+                  {selectedDifficulty === difficulty.name
+                    ? 'SELECTED ✓'
+                    : 'SELECT LEVEL →'}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {selectedDifficulty && (
+            <div className="selection-footer">
+              <p>
+                <span className="live-dot"></span>
+                {selectedDifficulty} difficulty selected
+              </p>
+
               <button
                 className="continue-button"
                 onClick={() =>
                   setNotice(
-                    selectedMode === 'single'
-                      ? 'Single Player selected! Difficulty selection is our next step.'
-                      : 'Two Player selected! Private room setup will be built in a later step.'
+                    `${selectedDifficulty} difficulty selected! The quiz screen is our next step.`
                   )
                 }
               >
                 CONTINUE <span>→</span>
               </button>
+
               {notice && <div className="mode-notice">{notice}</div>}
             </div>
           )}
