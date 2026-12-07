@@ -62,6 +62,17 @@ const difficulties = [
 
 const HINT_COST = 50
 
+const DEFAULT_STATS = {
+  gamesPlayed: 0,
+  totalCoinsEarned: 0,
+  bestAccuracy: 0,
+  bestScores: {
+    Easy: 0,
+    Medium: 0,
+    Hard: 0,
+  },
+}
+
 function normalizeAnswer(answer) {
   return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
@@ -75,12 +86,32 @@ function shuffleQuestions(previousName = '') {
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
 
-  // Avoid repeating the previous round's final logo first
   if (shuffled.length > 1 && shuffled[0].name === previousName) {
     ;[shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]]
   }
 
   return shuffled
+}
+
+function loadSavedStats() {
+  try {
+    const savedStats = localStorage.getItem('logorush-stats')
+
+    if (!savedStats) return DEFAULT_STATS
+
+    const parsedStats = JSON.parse(savedStats)
+
+    return {
+      ...DEFAULT_STATS,
+      ...parsedStats,
+      bestScores: {
+        ...DEFAULT_STATS.bestScores,
+        ...(parsedStats.bestScores || {}),
+      },
+    }
+  } catch {
+    return DEFAULT_STATS
+  }
 }
 
 function App() {
@@ -98,24 +129,36 @@ function App() {
 
   // Persistent coin wallet
   const [coins, setCoins] = useState(() => {
-    const savedCoins = localStorage.getItem('logorush-coins')
-    const parsedCoins = Number(savedCoins)
+    try {
+      const savedCoins = localStorage.getItem('logorush-coins')
+      const parsedCoins = Number(savedCoins)
 
-    return savedCoins !== null && Number.isFinite(parsedCoins)
-      ? Math.max(0, parsedCoins)
-      : 0
+      return savedCoins !== null && Number.isFinite(parsedCoins)
+        ? Math.max(0, parsedCoins)
+        : 0
+    } catch {
+      return 0
+    }
   })
 
-  // Save wallet balance whenever coins change
+  // Persistent player statistics
+  const [stats, setStats] = useState(loadSavedStats)
+
+  // Save wallet balance
   useEffect(() => {
     localStorage.setItem('logorush-coins', String(coins))
   }, [coins])
+
+  // Save player statistics
+  useEffect(() => {
+    localStorage.setItem('logorush-stats', JSON.stringify(stats))
+  }, [stats])
 
   // Hint system
   const [hintUsed, setHintUsed] = useState(false)
   const [hintMessage, setHintMessage] = useState('')
 
-  // Results and progress tracking
+  // Session results
   const [correctAnswers, setCorrectAnswers] = useState(0)
   const [failedQuestions, setFailedQuestions] = useState(0)
 
@@ -158,7 +201,7 @@ function App() {
     }
   }
 
-  // Start a new session without resetting the wallet
+  // Start a new session without resetting wallet
   const startQuiz = () => {
     const newQuestions = shuffleQuestions()
 
@@ -248,7 +291,35 @@ function App() {
     setHintMessage('')
   }
 
+  // Save session statistics
   const finishSession = () => {
+    const sessionCoinsEarned =
+      correctAnswers * (selectedLevel?.coins ?? 0)
+
+    setStats((previousStats) => ({
+      ...previousStats,
+
+      gamesPlayed:
+        previousStats.gamesPlayed + (totalCompleted > 0 ? 1 : 0),
+
+      totalCoinsEarned:
+        previousStats.totalCoinsEarned + sessionCoinsEarned,
+
+      bestAccuracy:
+        totalCompleted > 0
+          ? Math.max(previousStats.bestAccuracy, accuracy)
+          : previousStats.bestAccuracy,
+
+      bestScores: {
+        ...previousStats.bestScores,
+
+        [selectedDifficulty]: Math.max(
+          previousStats.bestScores[selectedDifficulty] ?? 0,
+          sessionCoinsEarned
+        ),
+      },
+    }))
+
     setScreen('results')
   }
 
@@ -256,7 +327,7 @@ function App() {
     startQuiz()
   }
 
-  // Return to main menu without losing saved coins
+  // Return to menu without losing wallet or statistics
   const returnToMainMenu = () => {
     setScreen('home')
     setSelectedMode('')
@@ -554,7 +625,7 @@ function App() {
 
           {result === 'correct' && (
             <div className="quiz-feedback success">
-              CORRECT! +{selectedLevel.coins} COINS 🎉
+              CORRECT! +{selectedLevel?.coins ?? 0} COINS 🎉
             </div>
           )}
 
