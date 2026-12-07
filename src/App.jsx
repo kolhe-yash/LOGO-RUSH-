@@ -44,12 +44,30 @@ function normalizeAnswer(answer) {
   return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
+// Shuffle logos using Fisher-Yates algorithm
+function shuffleQuestions(previousName = '') {
+  const shuffled = [...logoQuestions]
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+
+  // Avoid repeating the previous round's final logo first
+  if (shuffled[0].name === previousName) {
+    ;[shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]]
+  }
+
+  return shuffled
+}
+
 function App() {
   const [screen, setScreen] = useState('home')
   const [selectedMode, setSelectedMode] = useState('')
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
 
+  const [shuffledQuestions, setShuffledQuestions] = useState(logoQuestions)
   const [questionIndex, setQuestionIndex] = useState(0)
   const [attempts, setAttempts] = useState(0)
   const [answer, setAnswer] = useState('')
@@ -61,7 +79,10 @@ function App() {
   const [correctAnswers, setCorrectAnswers] = useState(0)
   const [failedQuestions, setFailedQuestions] = useState(0)
 
-  const currentQuestion = logoQuestions[questionIndex]
+  const currentQuestion = shuffledQuestions[questionIndex]
+
+  const roundProgress =
+    ((questionIndex + 1) / shuffledQuestions.length) * 100
 
   const selectedLevel = difficulties.find(
     (difficulty) => difficulty.name === selectedDifficulty
@@ -97,7 +118,11 @@ function App() {
     }
   }
 
+  // Start a new session with shuffled logos
   const startQuiz = () => {
+    const newQuestions = shuffleQuestions()
+
+    setShuffledQuestions(newQuestions)
     setQuestionIndex(0)
     setQuestionNumber(1)
     setAttempts(0)
@@ -137,10 +162,17 @@ function App() {
     }
   }
 
+  // Move to the next question or start a fresh round
   const nextQuestion = () => {
-    const nextIndex = (questionIndex + 1) % logoQuestions.length
+    if (questionIndex === shuffledQuestions.length - 1) {
+      const newQuestions = shuffleQuestions(currentQuestion.name)
 
-    setQuestionIndex(nextIndex)
+      setShuffledQuestions(newQuestions)
+      setQuestionIndex(0)
+    } else {
+      setQuestionIndex((previous) => previous + 1)
+    }
+
     setQuestionNumber((previous) => previous + 1)
     setAttempts(0)
     setAnswer('')
@@ -159,6 +191,7 @@ function App() {
     setScreen('home')
     setSelectedMode('')
     setSelectedDifficulty('')
+    setShuffledQuestions(logoQuestions)
     setQuestionIndex(0)
     setQuestionNumber(1)
     setAttempts(0)
@@ -372,6 +405,21 @@ function App() {
           <div className="quiz-topbar">
             <span>QUESTION {questionNumber}</span>
             <span>ATTEMPTS: {attempts}/5</span>
+          </div>
+
+          {/* Round progress bar */}
+          <div className="progress-section">
+            <div className="progress-label">
+              <span>ROUND PROGRESS</span>
+              <span>{questionIndex + 1} / {shuffledQuestions.length}</span>
+            </div>
+
+            <div className="progress-track">
+              <div
+                className="progress-fill"
+                style={{ width: `${roundProgress}%` }}
+              ></div>
+            </div>
           </div>
 
           <div className="quiz-stats">
