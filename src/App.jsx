@@ -1,5 +1,5 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './App.css'
 
 import adidasLogo from './assets/logos/adidas.png'
@@ -9,11 +9,31 @@ import mcdonaldsLogo from './assets/logos/mcdonalds.png'
 import nikeLogo from './assets/logos/nike.png'
 
 const logoQuestions = [
-  { name: 'Adidas', image: adidasLogo },
-  { name: 'Amazon', image: amazonLogo },
-  { name: 'Apple', image: appleLogo },
-  { name: "McDonald's", image: mcdonaldsLogo },
-  { name: 'Nike', image: nikeLogo },
+  {
+    name: 'Adidas',
+    image: adidasLogo,
+    hint: 'This sportswear brand is famous for its three stripes.',
+  },
+  {
+    name: 'Amazon',
+    image: amazonLogo,
+    hint: 'This global online shopping company has a smile-shaped arrow in its logo.',
+  },
+  {
+    name: 'Apple',
+    image: appleLogo,
+    hint: 'This technology company is known for its iconic bitten fruit logo.',
+  },
+  {
+    name: "McDonald's",
+    image: mcdonaldsLogo,
+    hint: 'This fast-food chain is famous for its golden arches.',
+  },
+  {
+    name: 'Nike',
+    image: nikeLogo,
+    hint: 'This sports brand is famous for its Swoosh symbol.',
+  },
 ]
 
 const difficulties = [
@@ -40,6 +60,8 @@ const difficulties = [
   },
 ]
 
+const HINT_COST = 50
+
 function normalizeAnswer(answer) {
   return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
@@ -54,7 +76,7 @@ function shuffleQuestions(previousName = '') {
   }
 
   // Avoid repeating the previous round's final logo first
-  if (shuffled[0].name === previousName) {
+  if (shuffled.length > 1 && shuffled[0].name === previousName) {
     ;[shuffled[0], shuffled[1]] = [shuffled[1], shuffled[0]]
   }
 
@@ -72,8 +94,26 @@ function App() {
   const [attempts, setAttempts] = useState(0)
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState('')
-  const [coins, setCoins] = useState(0)
   const [questionNumber, setQuestionNumber] = useState(1)
+
+  // Persistent coin wallet
+  const [coins, setCoins] = useState(() => {
+    const savedCoins = localStorage.getItem('logorush-coins')
+    const parsedCoins = Number(savedCoins)
+
+    return savedCoins !== null && Number.isFinite(parsedCoins)
+      ? Math.max(0, parsedCoins)
+      : 0
+  })
+
+  // Save wallet balance whenever coins change
+  useEffect(() => {
+    localStorage.setItem('logorush-coins', String(coins))
+  }, [coins])
+
+  // Hint system
+  const [hintUsed, setHintUsed] = useState(false)
+  const [hintMessage, setHintMessage] = useState('')
 
   // Results and progress tracking
   const [correctAnswers, setCorrectAnswers] = useState(0)
@@ -118,7 +158,7 @@ function App() {
     }
   }
 
-  // Start a new session with shuffled logos
+  // Start a new session without resetting the wallet
   const startQuiz = () => {
     const newQuestions = shuffleQuestions()
 
@@ -128,17 +168,40 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
-    setCoins(0)
+    setHintUsed(false)
+    setHintMessage('')
     setCorrectAnswers(0)
     setFailedQuestions(0)
     setNotice('')
     setScreen('quiz')
   }
 
+  // Use a hint by spending 50 coins
+  const useHint = () => {
+    if (hintUsed || result === 'correct' || result === 'failed') {
+      return
+    }
+
+    if (coins < HINT_COST) {
+      setHintMessage(
+        `Not enough coins! You need ${HINT_COST} coins to use a hint.`
+      )
+      return
+    }
+
+    setCoins((previousCoins) => previousCoins - HINT_COST)
+    setHintUsed(true)
+    setHintMessage(currentQuestion.hint)
+  }
+
   const submitAnswer = (event) => {
     event.preventDefault()
 
-    if (!answer.trim() || result === 'correct' || result === 'failed') {
+    if (
+      !answer.trim() ||
+      result === 'correct' ||
+      result === 'failed'
+    ) {
       return
     }
 
@@ -148,7 +211,11 @@ function App() {
     ) {
       setResult('correct')
       setCorrectAnswers((previous) => previous + 1)
-      setCoins((previousCoins) => previousCoins + selectedLevel.coins)
+
+      setCoins((previousCoins) => {
+        const reward = selectedLevel?.coins ?? 0
+        return previousCoins + reward
+      })
     } else {
       const newAttempts = attempts + 1
       setAttempts(newAttempts)
@@ -162,7 +229,7 @@ function App() {
     }
   }
 
-  // Move to the next question or start a fresh round
+  // Move to next question or start a fresh round
   const nextQuestion = () => {
     if (questionIndex === shuffledQuestions.length - 1) {
       const newQuestions = shuffleQuestions(currentQuestion.name)
@@ -177,6 +244,8 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
+    setHintUsed(false)
+    setHintMessage('')
   }
 
   const finishSession = () => {
@@ -187,6 +256,7 @@ function App() {
     startQuiz()
   }
 
+  // Return to main menu without losing saved coins
   const returnToMainMenu = () => {
     setScreen('home')
     setSelectedMode('')
@@ -197,7 +267,8 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
-    setCoins(0)
+    setHintUsed(false)
+    setHintMessage('')
     setCorrectAnswers(0)
     setFailedQuestions(0)
     setNotice('')
@@ -407,7 +478,6 @@ function App() {
             <span>ATTEMPTS: {attempts}/5</span>
           </div>
 
-          {/* Round progress bar */}
           <div className="progress-section">
             <div className="progress-label">
               <span>ROUND PROGRESS</span>
@@ -433,6 +503,28 @@ function App() {
               alt="Guess the brand logo"
               className="quiz-logo"
             />
+          </div>
+
+          <div className="hint-section">
+            <button
+              type="button"
+              className="hint-button"
+              onClick={useHint}
+              disabled={
+                hintUsed ||
+                result === 'correct' ||
+                result === 'failed'
+              }
+            >
+              💡 {hintUsed ? 'HINT USED' : `USE HINT - ${HINT_COST} COINS`}
+            </button>
+
+            {hintMessage && (
+              <div className={`hint-message ${hintUsed ? 'hint-revealed' : 'hint-warning'}`}>
+                {hintUsed ? '💡 HINT: ' : '⚠️ '}
+                {hintMessage}
+              </div>
+            )}
           </div>
 
           <form onSubmit={submitAnswer} className="answer-form">
@@ -554,7 +646,7 @@ function App() {
           <div className="total-coins-card">
             <span>🪙</span>
             <div>
-              <small>TOTAL COINS EARNED</small>
+              <small>COINS REMAINING</small>
               <strong>{coins}</strong>
             </div>
           </div>
