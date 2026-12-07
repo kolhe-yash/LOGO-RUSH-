@@ -57,10 +57,22 @@ function App() {
   const [coins, setCoins] = useState(0)
   const [questionNumber, setQuestionNumber] = useState(1)
 
+  // Results and progress tracking
+  const [correctAnswers, setCorrectAnswers] = useState(0)
+  const [failedQuestions, setFailedQuestions] = useState(0)
+
   const currentQuestion = logoQuestions[questionIndex]
+
   const selectedLevel = difficulties.find(
     (difficulty) => difficulty.name === selectedDifficulty
   )
+
+  const totalCompleted = correctAnswers + failedQuestions
+
+  const accuracy =
+    totalCompleted === 0
+      ? 0
+      : Math.round((correctAnswers / totalCompleted) * 100)
 
   const chooseMode = (mode) => {
     setSelectedMode(mode)
@@ -92,6 +104,8 @@ function App() {
     setAnswer('')
     setResult('')
     setCoins(0)
+    setCorrectAnswers(0)
+    setFailedQuestions(0)
     setNotice('')
     setScreen('quiz')
   }
@@ -108,11 +122,18 @@ function App() {
       normalizeAnswer(currentQuestion.name)
     ) {
       setResult('correct')
+      setCorrectAnswers((previous) => previous + 1)
       setCoins((previousCoins) => previousCoins + selectedLevel.coins)
     } else {
       const newAttempts = attempts + 1
       setAttempts(newAttempts)
-      setResult(newAttempts >= 5 ? 'failed' : 'incorrect')
+
+      if (newAttempts >= 5) {
+        setResult('failed')
+        setFailedQuestions((previous) => previous + 1)
+      } else {
+        setResult('incorrect')
+      }
     }
   }
 
@@ -126,6 +147,14 @@ function App() {
     setResult('')
   }
 
+  const finishSession = () => {
+    setScreen('results')
+  }
+
+  const playAgain = () => {
+    startQuiz()
+  }
+
   const returnToMainMenu = () => {
     setScreen('home')
     setSelectedMode('')
@@ -136,6 +165,8 @@ function App() {
     setAnswer('')
     setResult('')
     setCoins(0)
+    setCorrectAnswers(0)
+    setFailedQuestions(0)
     setNotice('')
   }
 
@@ -336,7 +367,7 @@ function App() {
             </div>
           )}
         </main>
-      ) : (
+      ) : screen === 'quiz' ? (
         <main className="quiz-screen">
           <div className="quiz-topbar">
             <span>QUESTION {questionNumber}</span>
@@ -405,19 +436,103 @@ function App() {
             </div>
           )}
 
-          {(result === 'correct' || result === 'failed') && (
-            <div className="quiz-actions">
-              <button className="continue-button" onClick={nextQuestion}>
+          <div className="quiz-actions">
+            {(result === 'correct' || result === 'failed') && (
+              <button
+                className="continue-button"
+                onClick={nextQuestion}
+              >
                 NEXT QUESTION →
               </button>
-              <button
-                className="main-menu-button"
-                onClick={returnToMainMenu}
-              >
-                MAIN MENU
-              </button>
+            )}
+
+            <button
+              className="main-menu-button"
+              onClick={finishSession}
+            >
+              FINISH SESSION
+            </button>
+          </div>
+        </main>
+      ) : (
+        <main className="results-screen">
+          <div className="results-heading">
+            <div className="eyebrow">
+              <span className="live-dot"></span>
+              SESSION COMPLETED
             </div>
-          )}
+
+            <h1>
+              YOUR GAME
+              <br />
+              <span>RESULTS</span>
+            </h1>
+
+            <p className="description">
+              Here's how you performed in this LogoRush session.
+            </p>
+          </div>
+
+          <div className="results-level">
+            DIFFICULTY: {selectedDifficulty.toUpperCase()}
+          </div>
+
+          <div className="results-grid">
+            <div className="result-card">
+              <span className="result-icon">📋</span>
+              <strong>{totalCompleted}</strong>
+              <small>TOTAL QUESTIONS</small>
+            </div>
+
+            <div className="result-card correct-result">
+              <span className="result-icon">🎯</span>
+              <strong>{correctAnswers}</strong>
+              <small>CORRECT ANSWERS</small>
+            </div>
+
+            <div className="result-card failed-result">
+              <span className="result-icon">❌</span>
+              <strong>{failedQuestions}</strong>
+              <small>FAILED QUESTIONS</small>
+            </div>
+
+            <div className="result-card accuracy-result">
+              <span className="result-icon">📊</span>
+              <strong>{accuracy}%</strong>
+              <small>ACCURACY</small>
+            </div>
+          </div>
+
+          <div className="total-coins-card">
+            <span>🪙</span>
+            <div>
+              <small>TOTAL COINS EARNED</small>
+              <strong>{coins}</strong>
+            </div>
+          </div>
+
+          <div className="results-message">
+            {totalCompleted === 0
+              ? "You haven't completed any questions yet. Try again!"
+              : accuracy >= 80
+                ? 'Amazing performance! You are a true Logo Master! 🏆'
+                : accuracy >= 50
+                  ? 'Good effort! Keep practicing and improve your score! ⚡'
+                  : 'Keep learning your brands. Your next attempt can be better! 💪'}
+          </div>
+
+          <div className="results-actions">
+            <button className="continue-button" onClick={playAgain}>
+              PLAY AGAIN ↻
+            </button>
+
+            <button
+              className="main-menu-button"
+              onClick={returnToMainMenu}
+            >
+              MAIN MENU
+            </button>
+          </div>
         </main>
       )}
 
