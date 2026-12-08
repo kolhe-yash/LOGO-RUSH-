@@ -65,6 +65,8 @@ const HINT_COST = 50
 const DEFAULT_STATS = {
   gamesPlayed: 0,
   totalCoinsEarned: 0,
+  totalQuestions: 0,
+  totalCorrectAnswers: 0,
   bestAccuracy: 0,
   bestScores: {
     Easy: 0,
@@ -72,6 +74,64 @@ const DEFAULT_STATS = {
     Hard: 0,
   },
 }
+
+const ACHIEVEMENTS = [
+  {
+    id: 'first-victory',
+    title: 'First Victory',
+    description: 'Get your first correct answer.',
+    icon: '🥇',
+    isUnlocked: (stats) => stats.totalCorrectAnswers >= 1,
+    progress: (stats) => `${Math.min(stats.totalCorrectAnswers, 1)} / 1`,
+  },
+  {
+    id: 'getting-started',
+    title: 'Getting Started',
+    description: 'Complete 5 logo questions.',
+    icon: '🚀',
+    isUnlocked: (stats) => stats.totalQuestions >= 5,
+    progress: (stats) => `${Math.min(stats.totalQuestions, 5)} / 5`,
+  },
+  {
+    id: 'sharp-shooter',
+    title: 'Sharp Shooter',
+    description: 'Reach 80% lifetime accuracy after completing at least 5 questions.',
+    icon: '🎯',
+    isUnlocked: (stats) =>
+      stats.totalQuestions >= 5 &&
+      (stats.totalCorrectAnswers / stats.totalQuestions) * 100 >= 80,
+    progress: (stats) => {
+      if (stats.totalQuestions < 5) {
+        return `${stats.totalQuestions} / 5 questions`;
+      }
+
+      const accuracy =
+        stats.totalQuestions === 0
+          ? 0
+          : Math.round(
+              (stats.totalCorrectAnswers / stats.totalQuestions) * 100
+            );
+
+      return `${accuracy}% / 80% accuracy`;
+    },
+  },
+  {
+    id: 'coin-collector',
+    title: 'Coin Collector',
+    description: 'Earn 500 coins in total.',
+    icon: '💰',
+    isUnlocked: (stats) => stats.totalCoinsEarned >= 500,
+    progress: (stats) => `${Math.min(stats.totalCoinsEarned, 500)} / 500`,
+  },
+  {
+    id: 'logo-master',
+    title: 'Logo Master',
+    description: 'Get 10 correct answers.',
+    icon: '👑',
+    isUnlocked: (stats) => stats.totalCorrectAnswers >= 10,
+    progress: (stats) => `${Math.min(stats.totalCorrectAnswers, 10)} / 10`,
+  },
+]
 
 function normalizeAnswer(answer) {
   return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -105,6 +165,11 @@ function loadSavedStats() {
     return {
       ...DEFAULT_STATS,
       ...parsedStats,
+      totalQuestions: Number(parsedStats.totalQuestions) || 0,
+      totalCorrectAnswers: Number(parsedStats.totalCorrectAnswers) || 0,
+      totalCoinsEarned: Number(parsedStats.totalCoinsEarned) || 0,
+      gamesPlayed: Number(parsedStats.gamesPlayed) || 0,
+      bestAccuracy: Number(parsedStats.bestAccuracy) || 0,
       bestScores: {
         ...DEFAULT_STATS.bestScores,
         ...(parsedStats.bestScores || {}),
@@ -186,6 +251,10 @@ function App() {
     totalCompleted === 0
       ? 0
       : Math.round((correctAnswers / totalCompleted) * 100)
+
+  const unlockedAchievements = ACHIEVEMENTS.filter((achievement) =>
+    achievement.isUnlocked(stats)
+  )
 
   const chooseMode = (mode) => {
     setSelectedMode(mode)
@@ -314,6 +383,12 @@ function App() {
 
       totalCoinsEarned:
         previousStats.totalCoinsEarned + sessionCoinsEarned,
+
+      totalQuestions:
+        previousStats.totalQuestions + totalCompleted,
+
+      totalCorrectAnswers:
+        previousStats.totalCorrectAnswers + correctAnswers,
 
       bestAccuracy:
         totalCompleted > 0
@@ -672,6 +747,77 @@ function App() {
                 </strong>
               </div>
             ))}
+          </div>
+
+          <h2 className="leaderboard-section-title">
+            🏅 ACHIEVEMENTS ({unlockedAchievements.length}/{ACHIEVEMENTS.length} UNLOCKED)
+          </h2>
+
+          <div
+            className="achievement-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+              gap: '16px',
+              marginBottom: '28px',
+            }}
+          >
+            {ACHIEVEMENTS.map((achievement) => {
+              const isUnlocked = achievement.isUnlocked(stats)
+
+              return (
+                <div
+                  key={achievement.id}
+                  className={`achievement-card ${
+                    isUnlocked ? 'unlocked' : 'locked'
+                  }`}
+                  style={{
+                    border: isUnlocked
+                      ? '1px solid rgba(34, 197, 94, 0.55)'
+                      : '1px solid rgba(255, 255, 255, 0.12)',
+                    borderRadius: '14px',
+                    padding: '18px',
+                    background: isUnlocked
+                      ? 'rgba(34, 197, 94, 0.08)'
+                      : 'rgba(255, 255, 255, 0.035)',
+                    opacity: isUnlocked ? 1 : 0.65,
+                    textAlign: 'center',
+                  }}
+                >
+                  <div style={{ fontSize: '34px', marginBottom: '10px' }}>
+                    {isUnlocked ? achievement.icon : '🔒'}
+                  </div>
+
+                  <h3 style={{ margin: '0 0 8px' }}>
+                    {achievement.title}
+                  </h3>
+
+                  <p
+                    style={{
+                      minHeight: '42px',
+                      margin: '0 0 12px',
+                      fontSize: '13px',
+                      lineHeight: 1.5,
+                    }}
+                  >
+                    {achievement.description}
+                  </p>
+
+                  <small
+                    style={{
+                      color: isUnlocked ? '#4ade80' : 'inherit',
+                      fontWeight: 700,
+                    }}
+                  >
+                    {isUnlocked ? 'UNLOCKED ✓' : 'LOCKED'}
+                  </small>
+
+                  <div style={{ marginTop: '8px', fontSize: '12px' }}>
+                    {isUnlocked ? 'Completed' : achievement.progress(stats)}
+                  </div>
+                </div>
+              )
+            })}
           </div>
 
           <div className="leaderboard-wallet">
