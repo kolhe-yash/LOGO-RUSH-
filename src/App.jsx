@@ -93,6 +93,7 @@ function shuffleQuestions(previousName = '') {
   return shuffled
 }
 
+// Load saved player statistics
 function loadSavedStats() {
   try {
     const savedStats = localStorage.getItem('logorush-stats')
@@ -146,12 +147,20 @@ function App() {
 
   // Save wallet balance
   useEffect(() => {
-    localStorage.setItem('logorush-coins', String(coins))
+    try {
+      localStorage.setItem('logorush-coins', String(coins))
+    } catch {
+      // Wallet remains available for the current session.
+    }
   }, [coins])
 
   // Save player statistics
   useEffect(() => {
-    localStorage.setItem('logorush-stats', JSON.stringify(stats))
+    try {
+      localStorage.setItem('logorush-stats', JSON.stringify(stats))
+    } catch {
+      // Statistics remain available for the current session.
+    }
   }, [stats])
 
   // Hint system
@@ -237,6 +246,7 @@ function App() {
     setHintMessage(currentQuestion.hint)
   }
 
+  // Check player's answer
   const submitAnswer = (event) => {
     event.preventDefault()
 
@@ -272,7 +282,7 @@ function App() {
     }
   }
 
-  // Move to next question or start a fresh round
+  // Move to next question
   const nextQuestion = () => {
     if (questionIndex === shuffledQuestions.length - 1) {
       const newQuestions = shuffleQuestions(currentQuestion.name)
@@ -355,6 +365,7 @@ function App() {
         <div className="nav-tag">THE ULTIMATE LOGO CHALLENGE</div>
       </nav>
 
+      {/* HOME SCREEN */}
       {screen === 'home' ? (
         <main className="hero">
           <div className="hero-content">
@@ -374,17 +385,35 @@ function App() {
               Put your brand knowledge to the ultimate test.
             </p>
 
-            <button
-              className="play-button"
-              onClick={() => setScreen('modes')}
-            >
-              START PLAYING <span>→</span>
-            </button>
+            <div className="home-actions">
+              <button
+                className="play-button"
+                onClick={() => setScreen('modes')}
+              >
+                START PLAYING <span>→</span>
+              </button>
+
+              <button
+                className="leaderboard-button"
+                onClick={() => setScreen('leaderboard')}
+              >
+                🏆 VIEW LEADERBOARD
+              </button>
+            </div>
 
             <div className="features">
-              <div><strong>01</strong><span>GUESS LOGOS</span></div>
-              <div><strong>02</strong><span>EARN COINS</span></div>
-              <div><strong>03</strong><span>BE THE CHAMPION</span></div>
+              <div>
+                <strong>01</strong>
+                <span>GUESS LOGOS</span>
+              </div>
+              <div>
+                <strong>02</strong>
+                <span>EARN COINS</span>
+              </div>
+              <div>
+                <strong>03</strong>
+                <span>BE THE CHAMPION</span>
+              </div>
             </div>
           </div>
 
@@ -398,7 +427,10 @@ function App() {
             <div className="floating-tag tag-two">🏆 BIG REWARDS</div>
           </div>
         </main>
+
       ) : screen === 'modes' ? (
+
+        /* GAME MODE SCREEN */
         <main className="mode-screen">
           <button className="back-button" onClick={goBack}>
             ← BACK TO HOME
@@ -409,7 +441,13 @@ function App() {
               <span className="live-dot"></span>
               CHOOSE YOUR EXPERIENCE
             </div>
-            <h1>SELECT YOUR<br /><span>GAME MODE</span></h1>
+
+            <h1>
+              SELECT YOUR
+              <br />
+              <span>GAME MODE</span>
+            </h1>
+
             <p className="description">
               Play solo and beat your own records, or challenge
               someone in a real-time logo battle.
@@ -429,11 +467,13 @@ function App() {
                 Test your brand knowledge, earn coins, unlock hints
                 and conquer three difficulty levels.
               </p>
+
               <div className="mode-details">
                 <span>🎯 Easy / Medium / Hard</span>
                 <span>🪙 Earn coins & rewards</span>
                 <span>🏆 Beat your high score</span>
               </div>
+
               <div className="mode-select">
                 {selectedMode === 'single' ? 'SELECTED ✓' : 'SELECT MODE →'}
               </div>
@@ -451,11 +491,13 @@ function App() {
                 Invite a friend, join a private room and race to
                 identify the same logos before the timer runs out.
               </p>
+
               <div className="mode-details">
                 <span>👥 Private game rooms</span>
                 <span>⏱️ 60-second challenges</span>
                 <span>🔥 Real-time competition</span>
               </div>
+
               <div className="mode-select">
                 {selectedMode === 'two' ? 'SELECTED ✓' : 'SELECT MODE →'}
               </div>
@@ -470,14 +512,19 @@ function App() {
                   ? 'Single Player mode selected'
                   : 'Two Player mode selected'}
               </p>
+
               <button className="continue-button" onClick={continueMode}>
                 CONTINUE <span>→</span>
               </button>
+
               {notice && <div className="mode-notice">{notice}</div>}
             </div>
           )}
         </main>
+
       ) : screen === 'difficulty' ? (
+
+        /* DIFFICULTY SCREEN */
         <main className="difficulty-screen">
           <button
             className="back-button"
@@ -495,7 +542,13 @@ function App() {
               <span className="live-dot"></span>
               SINGLE PLAYER
             </div>
-            <h1>CHOOSE YOUR<br /><span>DIFFICULTY</span></h1>
+
+            <h1>
+              CHOOSE YOUR
+              <br />
+              <span>DIFFICULTY</span>
+            </h1>
+
             <p className="description">
               Pick your challenge. The harder the level, the bigger
               the coin reward!
@@ -516,11 +569,13 @@ function App() {
                 <div className="mode-number">{difficulty.level}</div>
                 <h2>{difficulty.name}</h2>
                 <p>{difficulty.description}</p>
+
                 <div className="difficulty-reward">
                   <span>🪙</span>
                   <strong>{difficulty.coins} COINS</strong>
                   <small>PER CORRECT ANSWER</small>
                 </div>
+
                 <div className="mode-select">
                   {selectedDifficulty === difficulty.name
                     ? 'SELECTED ✓'
@@ -536,13 +591,117 @@ function App() {
                 <span className="live-dot"></span>
                 {selectedDifficulty} difficulty selected
               </p>
+
               <button className="continue-button" onClick={startQuiz}>
                 START QUIZ <span>→</span>
               </button>
             </div>
           )}
         </main>
+
+      ) : screen === 'leaderboard' ? (
+
+        /* PERSONAL LEADERBOARD SCREEN */
+        <main className="leaderboard-screen">
+          <button
+            className="back-button"
+            onClick={() => setScreen('home')}
+          >
+            ← BACK TO HOME
+          </button>
+
+          <div className="results-heading">
+            <div className="eyebrow">
+              <span className="live-dot"></span>
+              YOUR PERSONAL RECORDS
+            </div>
+
+            <h1>
+              THE LOGO
+              <br />
+              <span>CHAMPION</span>
+            </h1>
+
+            <p className="description">
+              Your progress, achievements and best performances.
+            </p>
+          </div>
+
+          <div className="leaderboard-overview">
+            <div className="leaderboard-stat">
+              <span>🎮</span>
+              <strong>{stats.gamesPlayed}</strong>
+              <small>GAMES PLAYED</small>
+            </div>
+
+            <div className="leaderboard-stat">
+              <span>🪙</span>
+              <strong>{stats.totalCoinsEarned}</strong>
+              <small>TOTAL COINS EARNED</small>
+            </div>
+
+            <div className="leaderboard-stat">
+              <span>🎯</span>
+              <strong>{stats.bestAccuracy}%</strong>
+              <small>BEST ACCURACY</small>
+            </div>
+          </div>
+
+          <h2 className="leaderboard-section-title">
+            🏆 BEST SCORES BY DIFFICULTY
+          </h2>
+
+          <div className="leaderboard-levels">
+            {difficulties.map((difficulty) => (
+              <div
+                className="leaderboard-level-card"
+                key={difficulty.name}
+              >
+                <span className="leaderboard-level-icon">
+                  {difficulty.icon}
+                </span>
+
+                <div className="leaderboard-level-info">
+                  <h3>{difficulty.name}</h3>
+                  <small>{difficulty.level}</small>
+                </div>
+
+                <strong>
+                  {stats.bestScores[difficulty.name] ?? 0}
+                  <small> COINS</small>
+                </strong>
+              </div>
+            ))}
+          </div>
+
+          <div className="leaderboard-wallet">
+            <span>💰</span>
+            <div>
+              <small>CURRENT WALLET BALANCE</small>
+              <strong>{coins} COINS</strong>
+            </div>
+          </div>
+
+          <div className="leaderboard-actions">
+            <button
+              className="continue-button"
+              onClick={() => setScreen('modes')}
+            >
+              PLAY AGAIN →
+            </button>
+
+            <button
+              className="main-menu-button"
+              onClick={() => setScreen('home')}
+            >
+              MAIN MENU
+            </button>
+          </div>
+        </main>
+
       ) : screen === 'quiz' ? (
+
+        /* QUIZ SCREEN */
         <main className="quiz-screen">
           <div className="quiz-topbar">
             <span>QUESTION {questionNumber}</span>
@@ -552,7 +711,9 @@ function App() {
           <div className="progress-section">
             <div className="progress-label">
               <span>ROUND PROGRESS</span>
-              <span>{questionIndex + 1} / {shuffledQuestions.length}</span>
+              <span>
+                {questionIndex + 1} / {shuffledQuestions.length}
+              </span>
             </div>
 
             <div className="progress-track">
@@ -591,7 +752,11 @@ function App() {
             </button>
 
             {hintMessage && (
-              <div className={`hint-message ${hintUsed ? 'hint-revealed' : 'hint-warning'}`}>
+              <div
+                className={`hint-message ${
+                  hintUsed ? 'hint-revealed' : 'hint-warning'
+                }`}
+              >
                 {hintUsed ? '💡 HINT: ' : '⚠️ '}
                 {hintMessage}
               </div>
@@ -600,6 +765,7 @@ function App() {
 
           <form onSubmit={submitAnswer} className="answer-form">
             <label htmlFor="brand-answer">YOUR ANSWER</label>
+
             <input
               id="brand-answer"
               type="text"
@@ -665,7 +831,10 @@ function App() {
             </button>
           </div>
         </main>
+
       ) : (
+
+        /* RESULTS SCREEN */
         <main className="results-screen">
           <div className="results-heading">
             <div className="eyebrow">
