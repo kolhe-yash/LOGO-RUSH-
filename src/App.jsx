@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -192,6 +193,9 @@ function App() {
   const [result, setResult] = useState('')
   const [questionNumber, setQuestionNumber] = useState(1)
 
+  // Tracks wrong submissions to replay feedback animations
+  const [wrongAnswerCount, setWrongAnswerCount] = useState(0)
+
   // Persistent coin wallet
   const [coins, setCoins] = useState(() => {
     try {
@@ -288,6 +292,7 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
+    setWrongAnswerCount(0)
     setHintUsed(false)
     setHintMessage('')
     setCorrectAnswers(0)
@@ -313,7 +318,8 @@ function App() {
     setHintUsed(true)
     setHintMessage(currentQuestion.hint)
   }
-    // Check player's answer
+
+  // Check player's answer
   const submitAnswer = (event) => {
     event.preventDefault()
 
@@ -338,7 +344,10 @@ function App() {
       })
     } else {
       const newAttempts = attempts + 1
+
       setAttempts(newAttempts)
+      setWrongAnswerCount((previous) => previous + 1)
+      setAnswer('') // Clear the input after every wrong guess
 
       if (newAttempts >= 5) {
         setResult('failed')
@@ -364,6 +373,7 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
+    setWrongAnswerCount(0)
     setHintUsed(false)
     setHintMessage('')
   }
@@ -421,6 +431,7 @@ function App() {
     setAttempts(0)
     setAnswer('')
     setResult('')
+    setWrongAnswerCount(0)
     setHintUsed(false)
     setHintMessage('')
     setCorrectAnswers(0)
@@ -911,11 +922,13 @@ function App() {
             <label htmlFor="brand-answer">YOUR ANSWER</label>
 
             <input
+              key={wrongAnswerCount}
               id="brand-answer"
               type="text"
               value={answer}
               onChange={(event) => setAnswer(event.target.value)}
               placeholder="Type brand name here..."
+              className={result === 'incorrect' ? 'wrong-answer-input' : ''}
               disabled={result === 'correct' || result === 'failed'}
               autoComplete="off"
             />
@@ -977,14 +990,33 @@ function App() {
           )}
 
           {result === 'incorrect' && (
-            <div className="quiz-feedback">
-              INCORRECT! Try again. {5 - attempts} attempts left.
+            <div
+              key={wrongAnswerCount}
+              className="quiz-feedback incorrect wrong-feedback"
+              role="alert"
+            >
+              <strong>❌ NOT QUITE!</strong>
+              <p>That's not the correct brand. Try again!</p>
+              <small>{5 - attempts} attempts remaining.</small>
             </div>
           )}
 
           {result === 'failed' && (
-            <div className="quiz-feedback failed">
-              FAILED! The correct answer was {currentQuestion.name}.
+            <div className="quiz-feedback failed failure-celebration">
+              <div className="failure-icon">💔</div>
+
+              <h2>GAME OVER!</h2>
+
+              <p>You have used all 5 attempts.</p>
+
+              <div className="correct-answer-reveal">
+                <small>THE CORRECT ANSWER WAS</small>
+                <strong>{currentQuestion.name}</strong>
+              </div>
+
+              <p className="failure-message">
+                Don't give up! The next logo is waiting for you.
+              </p>
             </div>
           )}
 
