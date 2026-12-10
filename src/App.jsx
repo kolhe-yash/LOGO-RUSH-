@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './App.css'
 
 import adidasLogo from './assets/logos/adidas.png'
@@ -185,6 +185,9 @@ function App() {
   const [selectedMode, setSelectedMode] = useState('')
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
+  const [soundEnabled, setSoundEnabled] = useState(false)
+  const audioContextRef = useRef(null)
+  const musicIntervalRef = useRef(null)
 
   const [shuffledQuestions, setShuffledQuestions] = useState(logoQuestions)
   const [questionIndex, setQuestionIndex] = useState(0)
@@ -233,6 +236,111 @@ function App() {
       // Statistics remain available for the current session.
     }
   }, [stats])
+
+  // Create short synthesized game sounds without external audio files.
+  const getAudioContext = () => {
+    if (typeof window === 'undefined') return null
+
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext
+    if (!AudioContextClass) return null
+
+    if (!audioContextRef.current) {
+      audioContextRef.current = new AudioContextClass()
+    }
+
+    return audioContextRef.current
+  }
+
+  const playTone = (context, frequency, startTime, duration, wave = 'sine', volume = 0.045) => {
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+
+    oscillator.type = wave
+    oscillator.frequency.setValueAtTime(frequency, startTime)
+    gain.gain.setValueAtTime(0.0001, startTime)
+    gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.025)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration)
+
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start(startTime)
+    oscillator.stop(startTime + duration + 0.03)
+  }
+
+  const playSound = (soundName) => {
+    if (!soundEnabled) return
+
+    const context = getAudioContext()
+    if (!context) return
+    if (context.state === 'suspended') context.resume()
+
+    const sounds = {
+      click: [{ note: 440, duration: 0.09, wave: 'sine' }],
+      correct: [
+        { note: 523.25, duration: 0.13, wave: 'triangle' },
+        { note: 659.25, duration: 0.13, wave: 'triangle' },
+        { note: 783.99, duration: 0.22, wave: 'triangle' },
+      ],
+      wrong: [
+        { note: 220, duration: 0.16, wave: 'sawtooth' },
+        { note: 185, duration: 0.2, wave: 'sawtooth' },
+      ],
+      failed: [
+        { note: 392, duration: 0.16, wave: 'triangle' },
+        { note: 329.63, duration: 0.16, wave: 'triangle' },
+        { note: 261.63, duration: 0.2, wave: 'triangle' },
+        { note: 196, duration: 0.35, wave: 'sawtooth' },
+      ],
+      achievement: [
+        { note: 523.25, duration: 0.13, wave: 'triangle' },
+        { note: 659.25, duration: 0.13, wave: 'triangle' },
+        { note: 783.99, duration: 0.13, wave: 'triangle' },
+        { note: 1046.5, duration: 0.34, wave: 'triangle' },
+      ],
+    }
+
+    const sequence = sounds[soundName] || sounds.click
+    let time = context.currentTime + 0.015
+
+    sequence.forEach((sound) => {
+      playTone(context, sound.note, time, sound.duration, sound.wave)
+      time += sound.duration * 0.82
+    })
+  }
+
+  // Gentle looping arpeggio for the game's background music.
+  useEffect(() => {
+    if (!soundEnabled) {
+      if (musicIntervalRef.current) {
+        window.clearInterval(musicIntervalRef.current)
+        musicIntervalRef.current = null
+      }
+      return
+    }
+
+    const context = getAudioContext()
+    if (!context) return
+    if (context.state === 'suspended') context.resume()
+
+    const notes = [196, 246.94, 293.66, 246.94, 220, 261.63, 329.63, 261.63]
+    let noteIndex = 0
+
+    const playNextMusicNote = () => {
+      if (context.state !== 'running') return
+      playTone(context, notes[noteIndex % notes.length], context.currentTime + 0.02, 0.62, 'sine', 0.022)
+      noteIndex += 1
+    }
+
+    playNextMusicNote()
+    musicIntervalRef.current = window.setInterval(playNextMusicNote, 680)
+
+    return () => {
+      if (musicIntervalRef.current) {
+        window.clearInterval(musicIntervalRef.current)
+        musicIntervalRef.current = null
+      }
+    }
+  }, [soundEnabled])
 
   // Hint system
   const [hintUsed, setHintUsed] = useState(false)
@@ -319,6 +427,7 @@ function App() {
     }
 
     setCoins((previousCoins) => previousCoins - HINT_COST)
+    playSound('click')
     setHintUsed(true)
     setHintMessage(currentQuestion.hint)
   }
@@ -340,6 +449,7 @@ function App() {
       normalizeAnswer(currentQuestion.name)
     ) {
       setResult('correct')
+      playSound('correct')
       setCorrectAnswers((previous) => previous + 1)
 
       setCoins((previousCoins) => {
@@ -352,6 +462,7 @@ function App() {
       setAttempts(newAttempts)
       setWrongAnswerCount((previous) => previous + 1)
       setAnswer('') // Clear the input after every wrong guess
+      playSound(newAttempts >= 5 ? 'failed' : 'wrong')
 
       if (newAttempts >= 5) {
         setResult('failed')
@@ -373,6 +484,7 @@ function App() {
       setQuestionIndex((previous) => previous + 1)
     }
 
+    playSound('click')
     setQuestionNumber((previous) => previous + 1)
     setAttempts(0)
     setAnswer('')
@@ -425,6 +537,7 @@ function App() {
 
     setStats(updatedStats)
     setNewlyUnlockedAchievements(newlyUnlocked)
+    if (newlyUnlocked.length > 0) playSound('achievement')
     setScreen('results')
   }
 
@@ -459,6 +572,25 @@ function App() {
           LogoRush
         </div>
         <div className="nav-tag">THE ULTIMATE LOGO CHALLENGE</div>
+        <button
+          type="button"
+          onClick={() => setSoundEnabled((previous) => !previous)}
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
+          style={{
+            padding: '9px 13px',
+            borderRadius: '10px',
+            border: '1px solid rgba(168, 85, 247, 0.55)',
+            background: soundEnabled ? 'rgba(147, 51, 234, 0.22)' : 'rgba(255,255,255,0.04)',
+            color: '#e9d5ff',
+            fontWeight: 800,
+            fontSize: '12px',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {soundEnabled ? '🔊 SOUND ON' : '🔇 SOUND OFF'}
+        </button>
       </nav>
 
       {newlyUnlockedAchievements.length > 0 && (
