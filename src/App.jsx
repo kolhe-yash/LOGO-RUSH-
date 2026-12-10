@@ -213,6 +213,9 @@ function App() {
   // Persistent player statistics
   const [stats, setStats] = useState(loadSavedStats)
 
+  // Newly unlocked achievements waiting to be celebrated
+  const [newlyUnlockedAchievements, setNewlyUnlockedAchievements] = useState([])
+
   // Save wallet balance
   useEffect(() => {
     try {
@@ -297,6 +300,7 @@ function App() {
     setHintMessage('')
     setCorrectAnswers(0)
     setFailedQuestions(0)
+    setNewlyUnlockedAchievements([])
     setNotice('')
     setScreen('quiz')
   }
@@ -378,41 +382,49 @@ function App() {
     setHintMessage('')
   }
 
-  // Save session statistics
+  // Save session statistics and detect newly unlocked achievements
   const finishSession = () => {
     const sessionCoinsEarned =
       correctAnswers * (selectedLevel?.coins ?? 0)
 
-    setStats((previousStats) => ({
-      ...previousStats,
+    const updatedStats = {
+      ...stats,
 
       gamesPlayed:
-        previousStats.gamesPlayed + (totalCompleted > 0 ? 1 : 0),
+        stats.gamesPlayed + (totalCompleted > 0 ? 1 : 0),
 
       totalCoinsEarned:
-        previousStats.totalCoinsEarned + sessionCoinsEarned,
+        stats.totalCoinsEarned + sessionCoinsEarned,
 
       totalQuestions:
-        previousStats.totalQuestions + totalCompleted,
+        stats.totalQuestions + totalCompleted,
 
       totalCorrectAnswers:
-        previousStats.totalCorrectAnswers + correctAnswers,
+        stats.totalCorrectAnswers + correctAnswers,
 
       bestAccuracy:
         totalCompleted > 0
-          ? Math.max(previousStats.bestAccuracy, accuracy)
-          : previousStats.bestAccuracy,
+          ? Math.max(stats.bestAccuracy, accuracy)
+          : stats.bestAccuracy,
 
       bestScores: {
-        ...previousStats.bestScores,
+        ...stats.bestScores,
 
         [selectedDifficulty]: Math.max(
-          previousStats.bestScores[selectedDifficulty] ?? 0,
+          stats.bestScores[selectedDifficulty] ?? 0,
           sessionCoinsEarned
         ),
       },
-    }))
+    }
 
+    const newlyUnlocked = ACHIEVEMENTS.filter(
+      (achievement) =>
+        !achievement.isUnlocked(stats) &&
+        achievement.isUnlocked(updatedStats)
+    )
+
+    setStats(updatedStats)
+    setNewlyUnlockedAchievements(newlyUnlocked)
     setScreen('results')
   }
 
@@ -448,6 +460,112 @@ function App() {
         </div>
         <div className="nav-tag">THE ULTIMATE LOGO CHALLENGE</div>
       </nav>
+
+      {newlyUnlockedAchievements.length > 0 && (
+        <div
+          role="presentation"
+          onClick={() => setNewlyUnlockedAchievements([])}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px',
+            background: 'rgba(5, 4, 12, 0.82)',
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="achievement-popup-title"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: '460px',
+              maxHeight: '80vh',
+              overflowY: 'auto',
+              padding: '30px 24px',
+              borderRadius: '22px',
+              border: '1px solid rgba(168, 85, 247, 0.7)',
+              background: 'linear-gradient(145deg, #211331, #100d1b)',
+              boxShadow: '0 0 55px rgba(147, 51, 234, 0.28)',
+              textAlign: 'center',
+              color: '#fff',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              style={{ fontSize: '48px', marginBottom: '10px' }}
+            >
+              🏆
+            </div>
+
+            <p
+              style={{
+                margin: '0 0 8px',
+                color: '#c084fc',
+                fontSize: '12px',
+                fontWeight: 800,
+                letterSpacing: '2px',
+              }}
+            >
+              ACHIEVEMENT UNLOCKED
+            </p>
+
+            <h2
+              id="achievement-popup-title"
+              style={{ margin: '0 0 20px', fontSize: '27px' }}
+            >
+              {newlyUnlockedAchievements.length === 1
+                ? 'You did it!'
+                : `${newlyUnlockedAchievements.length} achievements unlocked!`}
+            </h2>
+
+            <div style={{ display: 'grid', gap: '12px' }}>
+              {newlyUnlockedAchievements.map((achievement) => (
+                <div
+                  key={achievement.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '14px',
+                    padding: '15px',
+                    borderRadius: '14px',
+                    border: '1px solid rgba(192, 132, 252, 0.35)',
+                    background: 'rgba(168, 85, 247, 0.1)',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span aria-hidden="true" style={{ fontSize: '34px' }}>
+                    {achievement.icon}
+                  </span>
+
+                  <div>
+                    <strong style={{ display: 'block', marginBottom: '4px' }}>
+                      {achievement.title}
+                    </strong>
+                    <span style={{ color: '#c8bfd5', fontSize: '13px' }}>
+                      {achievement.description}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              className="continue-button"
+              onClick={() => setNewlyUnlockedAchievements([])}
+              style={{ marginTop: '24px', width: '100%' }}
+            >
+              AWESOME! CONTINUE →
+            </button>
+          </section>
+        </div>
+      )}
 
       {/* HOME SCREEN */}
       {screen === 'home' ? (
