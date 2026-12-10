@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 import './App.css'
 
@@ -102,7 +101,7 @@ const ACHIEVEMENTS = [
       (stats.totalCorrectAnswers / stats.totalQuestions) * 100 >= 80,
     progress: (stats) => {
       if (stats.totalQuestions < 5) {
-        return `${stats.totalQuestions} / 5 questions`;
+        return `${stats.totalQuestions} / 5 questions`
       }
 
       const accuracy =
@@ -110,9 +109,9 @@ const ACHIEVEMENTS = [
           ? 0
           : Math.round(
               (stats.totalCorrectAnswers / stats.totalQuestions) * 100
-            );
+            )
 
-      return `${accuracy}% / 80% accuracy`;
+      return `${accuracy}% / 80% accuracy`
     },
   },
   {
@@ -314,8 +313,7 @@ function App() {
     setHintUsed(true)
     setHintMessage(currentQuestion.hint)
   }
-
-  // Check player's answer
+    // Check player's answer
   const submitAnswer = (event) => {
     event.preventDefault()
 
@@ -936,8 +934,45 @@ function App() {
           </form>
 
           {result === 'correct' && (
-            <div className="quiz-feedback success">
-              CORRECT! +{selectedLevel?.coins ?? 0} COINS 🎉
+            <div
+              className={`quiz-feedback success victory-celebration victory-${selectedDifficulty.toLowerCase()}`}
+              role="status"
+              aria-live="polite"
+            >
+              <div className="celebration-effects" aria-hidden="true">
+                {selectedDifficulty === 'Easy' && (
+                  <>
+                    <span>⭐</span><span>✨</span><span>🎉</span><span>⭐</span>
+                    <span>✨</span><span>🎊</span><span>⭐</span><span>✨</span>
+                  </>
+                )}
+
+                {selectedDifficulty === 'Medium' && (
+                  <>
+                    <span>🪙</span><span>💰</span><span>✨</span><span>🪙</span>
+                    <span>💛</span><span>🪙</span><span>✨</span><span>💰</span>
+                  </>
+                )}
+
+                {selectedDifficulty === 'Hard' && (
+                  <>
+                    <span>⚡</span><span>🔥</span><span>💥</span><span>⚡</span>
+                    <span>👑</span><span>🔥</span><span>💥</span><span>⚡</span>
+                  </>
+                )}
+              </div>
+
+              <div className="celebration-message">
+                <span className="celebration-title">
+                  {selectedDifficulty === 'Easy' && 'NICE ONE!'}
+                  {selectedDifficulty === 'Medium' && 'GREAT JOB!'}
+                  {selectedDifficulty === 'Hard' && 'LEGENDARY!'}
+                </span>
+
+                <span className="celebration-reward">
+                  CORRECT! +{selectedLevel?.coins ?? 0} COINS
+                </span>
+              </div>
             </div>
           )}
 
