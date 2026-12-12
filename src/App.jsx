@@ -186,6 +186,22 @@ function App() {
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
   const [soundEnabled, setSoundEnabled] = useState(false)
+  const [showProfileEditor, setShowProfileEditor] = useState(false)
+  const [playerProfile, setPlayerProfile] = useState(() => {
+    try {
+      const savedProfile = JSON.parse(localStorage.getItem('logorush-profile') || '{}')
+      return {
+        name: typeof savedProfile.name === 'string' && savedProfile.name.trim()
+          ? savedProfile.name
+          : 'Player One',
+        avatar: typeof savedProfile.avatar === 'string' ? savedProfile.avatar : '😎',
+      }
+    } catch {
+      return { name: 'Player One', avatar: '😎' }
+    }
+  })
+  const [profileNameDraft, setProfileNameDraft] = useState('')
+  const playerAvatars = ['😎', '🦊', '🐼', '🐯', '👾', '🤖', '🦁', '🐸', '🐉', '🚀', '⚡', '👑']
   const audioContextRef = useRef(null)
   const musicIntervalRef = useRef(null)
 
@@ -218,6 +234,15 @@ function App() {
 
   // Newly unlocked achievements waiting to be celebrated
   const [newlyUnlockedAchievements, setNewlyUnlockedAchievements] = useState([])
+
+  // Save player profile
+  useEffect(() => {
+    try {
+      localStorage.setItem('logorush-profile', JSON.stringify(playerProfile))
+    } catch {
+      // Profile remains available for the current session.
+    }
+  }, [playerProfile])
 
   // Save wallet balance
   useEffect(() => {
@@ -574,6 +599,26 @@ function App() {
         <div className="nav-tag">THE ULTIMATE LOGO CHALLENGE</div>
         <button
           type="button"
+          onClick={() => {
+            setProfileNameDraft(playerProfile.name)
+            setShowProfileEditor(true)
+          }}
+          style={{
+            padding: '9px 13px',
+            borderRadius: '10px',
+            border: '1px solid rgba(168, 85, 247, 0.55)',
+            background: 'rgba(255,255,255,0.04)',
+            color: '#f3e8ff',
+            fontWeight: 800,
+            fontSize: '12px',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {playerProfile.avatar} PROFILE
+        </button>
+        <button
+          type="button"
           onClick={() => setSoundEnabled((previous) => !previous)}
           aria-pressed={soundEnabled}
           aria-label={soundEnabled ? 'Turn sound off' : 'Turn sound on'}
@@ -592,6 +637,102 @@ function App() {
           {soundEnabled ? '🔊 SOUND ON' : '🔇 SOUND OFF'}
         </button>
       </nav>
+
+      {showProfileEditor && (
+        <div
+          role="presentation"
+          onClick={() => setShowProfileEditor(false)}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1100, display: 'flex',
+            alignItems: 'center', justifyContent: 'center', padding: '20px',
+            background: 'rgba(5, 4, 12, 0.84)', backdropFilter: 'blur(8px)',
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="profile-editor-title"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              width: '100%', maxWidth: '460px', padding: '28px 24px',
+              borderRadius: '22px', border: '1px solid rgba(168, 85, 247, 0.65)',
+              background: 'linear-gradient(145deg, #211331, #100d1b)',
+              boxShadow: '0 0 55px rgba(147, 51, 234, 0.25)', color: '#fff',
+            }}
+          >
+            <div style={{ textAlign: 'center', fontSize: '46px' }}>{playerProfile.avatar}</div>
+            <p style={{ margin: '8px 0 5px', textAlign: 'center', color: '#c084fc', fontSize: '11px', fontWeight: 800, letterSpacing: '2px' }}>
+              PLAYER IDENTITY
+            </p>
+            <h2 id="profile-editor-title" style={{ margin: '0 0 22px', textAlign: 'center', fontSize: '25px' }}>
+              Customize your profile
+            </h2>
+            <label htmlFor="player-name" style={{ display: 'block', marginBottom: '8px', color: '#d8cde5', fontSize: '13px', fontWeight: 700 }}>
+              PLAYER NAME
+            </label>
+            <input
+              id="player-name"
+              type="text"
+              maxLength={18}
+              value={profileNameDraft}
+              onChange={(event) => setProfileNameDraft(event.target.value)}
+              placeholder="Enter your player name"
+              style={{
+                width: '100%', boxSizing: 'border-box', padding: '13px 14px',
+                borderRadius: '11px', border: '1px solid rgba(192,132,252,0.4)',
+                background: 'rgba(255,255,255,0.06)', color: '#fff', outline: 'none',
+                fontSize: '15px', marginBottom: '20px',
+              }}
+            />
+            <p style={{ margin: '0 0 11px', color: '#d8cde5', fontSize: '13px', fontWeight: 700 }}>
+              CHOOSE YOUR AVATAR
+            </p>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '9px' }}>
+              {playerAvatars.map((avatar) => (
+                <button
+                  key={avatar}
+                  type="button"
+                  aria-label={`Choose ${avatar} avatar`}
+                  aria-pressed={playerProfile.avatar === avatar}
+                  onClick={() => setPlayerProfile((previous) => ({ ...previous, avatar }))}
+                  style={{
+                    minWidth: 0, padding: '10px 3px', borderRadius: '11px',
+                    border: playerProfile.avatar === avatar
+                      ? '2px solid #c084fc' : '1px solid rgba(255,255,255,0.13)',
+                    background: playerProfile.avatar === avatar
+                      ? 'rgba(147,51,234,0.25)' : 'rgba(255,255,255,0.045)',
+                    fontSize: '24px', cursor: 'pointer',
+                  }}
+                >
+                  {avatar}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '24px' }}>
+              <button
+                type="button"
+                onClick={() => setShowProfileEditor(false)}
+                style={{ flex: 1, padding: '13px', borderRadius: '11px', border: '1px solid rgba(255,255,255,0.18)', background: 'rgba(255,255,255,0.06)', color: '#eee', fontWeight: 800, cursor: 'pointer' }}
+              >
+                CANCEL
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const cleanName = profileNameDraft.trim().slice(0, 18)
+                  if (!cleanName) return
+                  setPlayerProfile((previous) => ({ ...previous, name: cleanName }))
+                  setShowProfileEditor(false)
+                }}
+                disabled={!profileNameDraft.trim()}
+                style={{ flex: 1, padding: '13px', borderRadius: '11px', border: '1px solid #a855f7', background: 'linear-gradient(90deg, #7e22ce, #9333ea)', color: '#fff', fontWeight: 900, cursor: 'pointer', opacity: profileNameDraft.trim() ? 1 : 0.5 }}
+              >
+                SAVE PROFILE ✓
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {newlyUnlockedAchievements.length > 0 && (
         <div
@@ -703,6 +844,10 @@ function App() {
       {screen === 'home' ? (
         <main className="hero">
           <div className="hero-content">
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', marginBottom: '22px', padding: '9px 14px', borderRadius: '999px', border: '1px solid rgba(192,132,252,0.3)', background: 'rgba(147,51,234,0.09)' }}>
+              <span style={{ fontSize: '24px' }}>{playerProfile.avatar}</span>
+              <span style={{ color: '#e9d5ff', fontSize: '13px', fontWeight: 800 }}>WELCOME, {playerProfile.name.toUpperCase()}</span>
+            </div>
             <div className="eyebrow">
               <span className="live-dot"></span>
               READY. SET. GUESS.
@@ -957,7 +1102,7 @@ function App() {
             </h1>
 
             <p className="description">
-              Your progress, achievements and best performances.
+              {playerProfile.avatar} {playerProfile.name}'s progress, achievements and best performances.
             </p>
           </div>
 
