@@ -185,6 +185,9 @@ function App() {
   const [selectedMode, setSelectedMode] = useState('')
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
+  const [roomCode, setRoomCode] = useState('')
+  const [joinRoomCode, setJoinRoomCode] = useState('')
+  const [roomNotice, setRoomNotice] = useState('')
   const [soundEnabled, setSoundEnabled] = useState(false)
   const [showProfileEditor, setShowProfileEditor] = useState(false)
   const [playerProfile, setPlayerProfile] = useState(() => {
@@ -412,10 +415,32 @@ function App() {
       setScreen('difficulty')
       setNotice('')
     } else {
-      setNotice(
-        'Two Player selected! Private room setup will be built in a later step.'
-      )
+      setRoomNotice('')
+      setScreen('multiplayer')
     }
+  }
+
+  const createRoom = () => {
+    const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    const newCode = Array.from(
+      { length: 6 },
+      () => characters[Math.floor(Math.random() * characters.length)]
+    ).join('')
+
+    setRoomCode(newCode)
+    setRoomNotice('')
+  }
+
+  const joinRoom = (event) => {
+    event.preventDefault()
+    const code = joinRoomCode.trim().toUpperCase()
+
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      setRoomNotice('Enter a valid 6-character room code.')
+      return
+    }
+
+    setRoomNotice('Room joining will be enabled when online multiplayer is connected. Your code is ready: ' + code)
   }
 
   // Start a new session without resetting wallet
@@ -1438,6 +1463,100 @@ function App() {
               FINISH SESSION
             </button>
           </div>
+        </main>
+
+      ) : screen === 'multiplayer' ? (
+
+        /* MULTIPLAYER LOBBY - UI PROTOTYPE */
+        <main className="multiplayer-screen">
+          <button
+            className="back-button"
+            onClick={() => {
+              setScreen('modes')
+              setRoomCode('')
+              setJoinRoomCode('')
+              setRoomNotice('')
+            }}
+          >
+            ← BACK TO MODES
+          </button>
+
+          <div className="mode-heading multiplayer-heading">
+            <div className="eyebrow">
+              <span className="live-dot"></span>
+              CHALLENGE A FRIEND
+            </div>
+            <h1>
+              TWO PLAYER
+              <br />
+              <span>BATTLE ARENA</span>
+            </h1>
+            <p className="description">
+              Create a private room or enter a friend's room code to get ready for the logo battle.
+            </p>
+          </div>
+
+          <div className="multiplayer-rules">
+            <div><strong>10</strong><span>QUESTIONS</span></div>
+            <div><strong>60s</strong><span>PER QUESTION</span></div>
+            <div><strong>+10</strong><span>POINTS PER LOGO</span></div>
+          </div>
+
+          <div className="multiplayer-options">
+            <section className="multiplayer-card">
+              <div className="lobby-card-icon">⚔️</div>
+              <span className="mode-number">HOST A MATCH</span>
+              <h2>Create Private Room</h2>
+              <p>Start a new room and invite your friend with a unique room code.</p>
+              <button className="continue-button lobby-action" onClick={createRoom}>
+                {roomCode ? 'GENERATE NEW ROOM' : 'CREATE ROOM'} <span>→</span>
+              </button>
+              {roomCode && (
+                <div className="room-created-panel">
+                  <small>YOUR ROOM CODE</small>
+                  <strong className="room-code-display">{roomCode}</strong>
+                  <p>Share this code with your opponent.</p>
+                  <div className="waiting-status"><span className="live-dot"></span> Waiting for opponent...</div>
+                  <div className="waiting-player-row">
+                    <span className="waiting-avatar">{playerProfile.avatar}</span>
+                    <div><strong>{playerProfile.name}</strong><small>HOST · READY</small></div>
+                    <span className="ready-check">✓</span>
+                  </div>
+                  <div className="waiting-player-row opponent-slot">
+                    <span className="waiting-avatar">👤</span>
+                    <div><strong>Opponent</strong><small>WAITING TO JOIN</small></div>
+                    <span className="waiting-dash">—</span>
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="multiplayer-card">
+              <div className="lobby-card-icon">🎮</div>
+              <span className="mode-number">JOIN A MATCH</span>
+              <h2>Join Room</h2>
+              <p>Already have an invite? Enter the six-character code shared by your friend.</p>
+              <form className="join-room-form" onSubmit={joinRoom}>
+                <label htmlFor="join-room-code">ROOM CODE</label>
+                <input
+                  id="join-room-code"
+                  type="text"
+                  maxLength={6}
+                  value={joinRoomCode}
+                  onChange={(event) => setJoinRoomCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                  placeholder="E.G. A7K9PX"
+                  autoComplete="off"
+                />
+                <button className="continue-button lobby-action" type="submit">
+                  JOIN ROOM <span>→</span>
+                </button>
+              </form>
+              <div className="lobby-note">Online room connection will be added in the next development milestone.</div>
+            </section>
+          </div>
+
+          {roomNotice && <div className="room-notice">{roomNotice}</div>}
+          <div className="multiplayer-footer-note">NO HINTS · NO LIFELINES · JUST YOU AND YOUR FRIEND</div>
         </main>
 
       ) : (
