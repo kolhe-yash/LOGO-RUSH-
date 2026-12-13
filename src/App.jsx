@@ -1,7 +1,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { database } from './firebase'
-import { ref, set, get, update, onValue } from 'firebase/database'
+import { ref, set, get, update, onValue, runTransaction } from 'firebase/database'
 import './App.css'
 
 import adidasLogo from './assets/logos/adidas.png'
@@ -188,6 +188,10 @@ function App() {
   const [selectedDifficulty, setSelectedDifficulty] = useState('')
   const [notice, setNotice] = useState('')
   const [roomCode, setRoomCode] = useState('')
+  const [roomRole, setRoomRole] = useState('')
+  const [multiplayerTimeLeft, setMultiplayerTimeLeft] = useState(60)
+  const [multiplayerAnswer, setMultiplayerAnswer] = useState('')
+  const [multiplayerFeedback, setMultiplayerFeedback] = useState('')
   const [joinRoomCode, setJoinRoomCode] = useState('')
   const [joinPlayerName, setJoinPlayerName] = useState('Player Two')
   const [joinPlayerAvatar, setJoinPlayerAvatar] = useState('🦊')
@@ -443,6 +447,55 @@ function App() {
     return () => unsubscribe()
   }, [roomCode])
 
+  // Keep the 60-second round clock synchronized using the host's Firebase start timestamp.
+  useEffect(() => {
+    if (roomData?.status !== 'playing' || !roomData?.match?.roundStartedAt) {
+      setMultiplayerTimeLeft(60)
+      return undefined
+    }
+
+    const updateClock = () => {
+      const elapsed = Math.floor((Date.now() - roomData.match.roundStartedAt) / 1000)
+      setMultiplayerTimeLeft(Math.max(0, 60 - elapsed))
+    }
+
+    updateClock()
+    const timerId = window.setInterval(updateClock, 250)
+    return () => window.clearInterval(timerId)
+  }, [roomData?.status, roomData?.match?.roundStartedAt])
+
+  const startMultiplayerMatch = async () => {
+    if (roomRole !== 'host' || !roomCode || !roomData?.guest) {
+      setRoomNotice('Your opponent must join before you can start the match.')
+      return
+    }
+
+    setRoomNotice('')
+    setRoomLoading(true)
+
+    try {
+      const questionOrder = Array.from({ length: 10 }, () =>
+        Math.floor(Math.random() * logoQuestions.length)
+      )
+
+      await update(ref(database, `rooms/${roomCode}`), {
+        status: 'playing',
+        match: {
+          startedAt: Date.now(),
+          roundStartedAt: Date.now(),
+          questionIndex: 0,
+          questionOrder,
+          scores: { host: 0, guest: 0 },
+          roundWinner: null,
+        },
+      })
+    } catch (error) {
+      setRoomNotice(`Could not start match: ${error.message}`)
+    } finally {
+      setRoomLoading(false)
+    }
+  }
+
   const createRoom = async () => {
     setRoomLoading(true)
     setRoomNotice('')
@@ -470,6 +523,7 @@ function App() {
 
       await set(ref(database, `rooms/${newCode}`), newRoom)
       setRoomCode(newCode)
+      setRoomRole('host')
       setRoomNotice('Room created! Share the code with your friend.')
     } catch (error) {
       setRoomNotice(`Could not create room: ${error.message}`)
@@ -515,6 +569,7 @@ function App() {
         status: 'ready',
       })
       setRoomCode(code)
+      setRoomRole('guest')
       setRoomNotice('You joined the room successfully!')
     } catch (error) {
       setRoomNotice(`Could not join room: ${error.message}`)
@@ -1545,15 +1600,123 @@ function App() {
           </div>
         </main>
 
+      ) : screen === 'multiplayer' && ['playing', 'finished'].includes(roomData?.status) ? (
+        <main className="multiplayer-screen multiplayer-match-screen">
+          <div className="multiplayer-match-topbar">
+            <span className="live-dot"></span> LIVE MULTIPLAYER MATCH
+            <span className="match-room-code">ROOM {roomCode}</span>
+          </div>
+          <div className="mode-heading multiplayer-heading">
+            <div className="eyebrow">⚔️ BATTLE IN PROGRESS</div>
+            <h1>LOGO<span>RUSH</span></h1>
+            <p className="description">Type the brand name before your opponent!</p>
+          </div>
+          <div className="multiplayer-match-stats">
+            <div><strong>10</strong><span>QUESTIONS</span></div>
+            <div className={multiplayerTimeLeft <= 10 ? 'timer-warning' : ''}><strong>{multiplayerTimeLeft}s</strong><span>ROUND TIMER</span></div>
+            <div><strong>+10</strong><span>POINTS PER LOGO</span></div>
+          </div>
+          <section className="multiplayer-live-card">
+            <div className="multiplayer-score-row">
+              <div className="multiplayer-player-score">
+                <span>{roomData?.host?.avatar || '👤'}</span>
+                <div><strong>{roomData?.host?.name || 'Host'}</strong><small>HOST</small></div>
+                <b>{roomData?.match?.scores?.host || 0}</b>
+              </div>
+              <div className="versus-label">VS</div>
+              <div className="multiplayer-player-score guest-score">
+                <span>{roomData?.guest?.avatar || '👤'}</span>
+                <div><strong>{roomData?.guest?.name || 'Guest'}</strong><small>GUEST</small></div>
+                <b>{roomData?.match?.scores?.guest || 0}</b>
+              </div>
+            </div>
+            {(() => {
+              const match = roomData?.match || {}
+              const round = Number(match.questionIndex || 0)
+              const logoIndex = match.questionOrder?.[round] ?? 0
+              const question = logoQuestions[logoIndex] || logoQuestions[0]
+              const winner = match.roundWinner
+              const matchFinished = round >= 10 || roomData?.status === 'finished'
+              return <>
+                <div className="multiplayer-round-label">ROUND {Math.min(round + 1, 10)} / 10 {winner ? '· ROUND COMPLETE' : '· GUESS NOW'}</div>
+                <div className="multiplayer-logo-preview">
+                  {matchFinished ? <div className="multiplayer-finished">🏆 MATCH COMPLETE</div> : <img src={question.image} alt="Logo to guess" />}
+                  <p>LOGO CHALLENGE</p>
+                </div>
+                {!matchFinished && !winner && multiplayerTimeLeft > 0 && (
+                  <form className="multiplayer-answer-form" onSubmit={async (event) => {
+                    event.preventDefault()
+                    const typed = multiplayerAnswer.trim()
+                    if (!typed) return
+                    if (normalizeAnswer(typed) !== normalizeAnswer(question.name)) {
+                      setMultiplayerFeedback('Not quite — try again!')
+                      setMultiplayerAnswer('')
+                      return
+                    }
+                    try {
+                      const matchRef = ref(database, `rooms/${roomCode}/match`)
+                      const outcome = await runTransaction(matchRef, (current) => {
+                        if (!current || current.roundWinner || current.questionIndex !== round) return
+                        const updatedScores = { ...(current.scores || { host: 0, guest: 0 }) }
+                        updatedScores[roomRole] = (updatedScores[roomRole] || 0) + 10
+                        return { ...current, scores: updatedScores, roundWinner: roomRole, roundWinnerName: roomRole === 'host' ? roomData.host.name : roomData.guest.name }
+                      })
+                      if (outcome.committed) setMultiplayerFeedback('Correct! +10 points 🎉')
+                      else setMultiplayerFeedback('Your opponent answered first!')
+                      setMultiplayerAnswer('')
+                    } catch (error) {
+                      setMultiplayerFeedback(`Could not submit answer: ${error.message}`)
+                    }
+                  }}>
+                    <label htmlFor="multiplayer-answer">YOUR GUESS</label>
+                    <div className="multiplayer-answer-row">
+                      <input id="multiplayer-answer" type="text" value={multiplayerAnswer} onChange={(event) => setMultiplayerAnswer(event.target.value)} placeholder="Type brand name..." autoComplete="off" disabled={!!winner || multiplayerTimeLeft <= 0} />
+                      <button type="submit" disabled={!multiplayerAnswer.trim() || !!winner || multiplayerTimeLeft <= 0}>SUBMIT →</button>
+                    </div>
+                    <p className="multiplayer-feedback">{multiplayerFeedback || 'First player to answer correctly wins this round.'}</p>
+                  </form>
+                )}
+                {(winner || multiplayerTimeLeft <= 0) && !matchFinished && (
+                  <div className="multiplayer-round-result">
+                    <p>{winner ? `${match.roundWinnerName || (winner === 'host' ? roomData.host.name : roomData.guest.name)} wins this round! +10 points` : 'Time is up! No points this round.'}</p>
+                    {roomRole === 'host' ? (
+                      <button type="button" className="continue-button" onClick={async () => {
+                        const nextRound = round + 1
+                        try {
+                          if (nextRound >= 10) {
+                            await update(ref(database, `rooms/${roomCode}`), { status: 'finished' })
+                          } else {
+                            await update(ref(database, `rooms/${roomCode}/match`), { questionIndex: nextRound, roundStartedAt: Date.now(), roundWinner: null, roundWinnerName: null })
+                          }
+                          setMultiplayerAnswer('')
+                          setMultiplayerFeedback('')
+                        } catch (error) { setMultiplayerFeedback(`Could not continue: ${error.message}`) }
+                      }}>{round === 9 ? 'FINISH MATCH →' : 'NEXT ROUND →'}</button>
+                    ) : <small>Waiting for the host to continue...</small>}
+                  </div>
+                )}
+                {matchFinished && (
+                  <div className="multiplayer-round-result">
+                    <h2>{(match.scores?.host || 0) === (match.scores?.guest || 0) ? 'IT’S A DRAW!' : (match.scores?.host || 0) > (match.scores?.guest || 0) ? `${roomData.host.name} WINS! 🏆` : `${roomData.guest.name} WINS! 🏆`}</h2>
+                    <p>Final score: {match.scores?.host || 0} – {match.scores?.guest || 0}</p>
+                    <button type="button" className="continue-button" onClick={() => { setRoomCode(''); setRoomRole(''); setRoomData(null); setScreen('multiplayer') }}>BACK TO LOBBY</button>
+                  </div>
+                )}
+              </>
+            })()}
+          </section>
+        </main>
+
       ) : screen === 'multiplayer' ? (
 
-        /* MULTIPLAYER LOBBY - UI PROTOTYPE */
+        /* MULTIPLAYER LOBBY */
         <main className="multiplayer-screen">
           <button
             className="back-button"
             onClick={() => {
               setScreen('modes')
               setRoomCode('')
+              setRoomRole('')
               setJoinRoomCode('')
               setRoomNotice('')
             }}
@@ -1607,6 +1770,18 @@ function App() {
                     <div><strong>{roomData?.guest?.name || 'Opponent'}</strong><small>{roomData?.guest ? 'CONNECTED · READY' : 'WAITING TO JOIN'}</small></div>
                     <span className={roomData?.guest ? 'ready-check' : 'waiting-dash'}>{roomData?.guest ? '✓' : '—'}</span>
                   </div>
+                  {roomRole === 'host' && (
+                    <button
+                      className="continue-button lobby-action start-match-button"
+                      onClick={startMultiplayerMatch}
+                      disabled={!roomData?.guest || roomLoading}
+                    >
+                      {roomLoading ? 'STARTING MATCH...' : roomData?.guest ? 'START MATCH' : 'WAITING FOR OPPONENT'} <span>→</span>
+                    </button>
+                  )}
+                  {roomRole === 'guest' && (
+                    <div className="guest-waiting-message">✓ YOU'RE READY · WAITING FOR HOST TO START</div>
+                  )}
                 </div>
               )}
             </section>
