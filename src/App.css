@@ -2041,3 +2041,37 @@ footer {
   .multiplayer-rules span { font-size: 8px; letter-spacing: 0.8px; }
   .room-code-display { letter-spacing: 4px; }
 }
+
+/* Player 2 identity controls */
+.join-room-form .player-name-input {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: none;
+}
+.join-avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 2px 0 8px;
+}
+.join-avatar-option {
+  min-width: 0;
+  aspect-ratio: 1;
+  border: 1px solid #49315e;
+  border-radius: 10px;
+  background: #17111f;
+  color: white;
+  font-size: 22px;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.join-avatar-option:hover { transform: translateY(-2px); border-color: #a855f7; }
+.join-avatar-option.selected {
+  border: 2px solid #c084fc;
+  background: #38204f;
+  box-shadow: 0 0 14px #9333ea45;
+}
+@media (max-width: 420px) {
+  .join-avatar-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

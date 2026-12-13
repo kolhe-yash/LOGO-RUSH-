@@ -1,5 +1,7 @@
 
 import { useState, useEffect, useRef } from 'react'
+import { database } from './firebase'
+import { ref, set, get, update, onValue } from 'firebase/database'
 import './App.css'
 
 import adidasLogo from './assets/logos/adidas.png'
@@ -187,7 +189,11 @@ function App() {
   const [notice, setNotice] = useState('')
   const [roomCode, setRoomCode] = useState('')
   const [joinRoomCode, setJoinRoomCode] = useState('')
+  const [joinPlayerName, setJoinPlayerName] = useState('Player Two')
+  const [joinPlayerAvatar, setJoinPlayerAvatar] = useState('🦊')
   const [roomNotice, setRoomNotice] = useState('')
+  const [roomLoading, setRoomLoading] = useState(false)
+  const [roomData, setRoomData] = useState(null)
   const [soundEnabled, setSoundEnabled] = useState(false)
   const [showProfileEditor, setShowProfileEditor] = useState(false)
   const [playerProfile, setPlayerProfile] = useState(() => {
@@ -420,18 +426,59 @@ function App() {
     }
   }
 
-  const createRoom = () => {
-    const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    const newCode = Array.from(
-      { length: 6 },
-      () => characters[Math.floor(Math.random() * characters.length)]
-    ).join('')
+  // Listen for live updates to the currently selected Firebase room.
+  useEffect(() => {
+    if (!roomCode) {
+      setRoomData(null)
+      return undefined
+    }
 
-    setRoomCode(newCode)
+    const roomRef = ref(database, `rooms/${roomCode}`)
+    const unsubscribe = onValue(roomRef, (snapshot) => {
+      setRoomData(snapshot.exists() ? snapshot.val() : null)
+    }, (error) => {
+      setRoomNotice(`Room connection error: ${error.message}`)
+    })
+
+    return () => unsubscribe()
+  }, [roomCode])
+
+  const createRoom = async () => {
+    setRoomLoading(true)
     setRoomNotice('')
+
+    try {
+      const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+      let newCode = ''
+      let roomExists = true
+
+      while (roomExists) {
+        newCode = Array.from(
+          { length: 6 },
+          () => characters[Math.floor(Math.random() * characters.length)]
+        ).join('')
+        const existingRoom = await get(ref(database, `rooms/${newCode}`))
+        roomExists = existingRoom.exists()
+      }
+
+      const newRoom = {
+        host: { name: playerProfile.name, avatar: playerProfile.avatar, ready: true },
+        guest: null,
+        status: 'waiting',
+        createdAt: Date.now(),
+      }
+
+      await set(ref(database, `rooms/${newCode}`), newRoom)
+      setRoomCode(newCode)
+      setRoomNotice('Room created! Share the code with your friend.')
+    } catch (error) {
+      setRoomNotice(`Could not create room: ${error.message}`)
+    } finally {
+      setRoomLoading(false)
+    }
   }
 
-  const joinRoom = (event) => {
+  const joinRoom = async (event) => {
     event.preventDefault()
     const code = joinRoomCode.trim().toUpperCase()
 
@@ -440,7 +487,40 @@ function App() {
       return
     }
 
-    setRoomNotice('Room joining will be enabled when online multiplayer is connected. Your code is ready: ' + code)
+    if (!joinPlayerName.trim()) {
+      setRoomNotice('Please enter your player name.')
+      return
+    }
+
+    setRoomLoading(true)
+    setRoomNotice('')
+
+    try {
+      const roomRef = ref(database, `rooms/${code}`)
+      const snapshot = await get(roomRef)
+
+      if (!snapshot.exists()) {
+        setRoomNotice('Room not found. Check the code and try again.')
+        return
+      }
+
+      const room = snapshot.val()
+      if (room.guest) {
+        setRoomNotice('This room already has two players.')
+        return
+      }
+
+      await update(roomRef, {
+        guest: { name: joinPlayerName.trim(), avatar: joinPlayerAvatar, ready: true },
+        status: 'ready',
+      })
+      setRoomCode(code)
+      setRoomNotice('You joined the room successfully!')
+    } catch (error) {
+      setRoomNotice(`Could not join room: ${error.message}`)
+    } finally {
+      setRoomLoading(false)
+    }
   }
 
   // Start a new session without resetting wallet
@@ -1508,24 +1588,24 @@ function App() {
               <span className="mode-number">HOST A MATCH</span>
               <h2>Create Private Room</h2>
               <p>Start a new room and invite your friend with a unique room code.</p>
-              <button className="continue-button lobby-action" onClick={createRoom}>
-                {roomCode ? 'GENERATE NEW ROOM' : 'CREATE ROOM'} <span>→</span>
+              <button className="continue-button lobby-action" onClick={createRoom} disabled={roomLoading}>
+                {roomLoading ? 'PLEASE WAIT...' : roomCode ? 'GENERATE NEW ROOM' : 'CREATE ROOM'} <span>→</span>
               </button>
               {roomCode && (
                 <div className="room-created-panel">
                   <small>YOUR ROOM CODE</small>
                   <strong className="room-code-display">{roomCode}</strong>
                   <p>Share this code with your opponent.</p>
-                  <div className="waiting-status"><span className="live-dot"></span> Waiting for opponent...</div>
+                  <div className="waiting-status"><span className="live-dot"></span> {roomData?.guest ? 'Opponent connected — both players are ready!' : 'Waiting for opponent...'}</div>
                   <div className="waiting-player-row">
-                    <span className="waiting-avatar">{playerProfile.avatar}</span>
-                    <div><strong>{playerProfile.name}</strong><small>HOST · READY</small></div>
+                    <span className="waiting-avatar">{roomData?.host?.avatar || '👤'}</span>
+                    <div><strong>{roomData?.host?.name || 'Host'}</strong><small>HOST · READY</small></div>
                     <span className="ready-check">✓</span>
                   </div>
                   <div className="waiting-player-row opponent-slot">
-                    <span className="waiting-avatar">👤</span>
-                    <div><strong>Opponent</strong><small>WAITING TO JOIN</small></div>
-                    <span className="waiting-dash">—</span>
+                    <span className="waiting-avatar">{roomData?.guest?.avatar || '👤'}</span>
+                    <div><strong>{roomData?.guest?.name || 'Opponent'}</strong><small>{roomData?.guest ? 'CONNECTED · READY' : 'WAITING TO JOIN'}</small></div>
+                    <span className={roomData?.guest ? 'ready-check' : 'waiting-dash'}>{roomData?.guest ? '✓' : '—'}</span>
                   </div>
                 </div>
               )}
@@ -1547,11 +1627,37 @@ function App() {
                   placeholder="E.G. A7K9PX"
                   autoComplete="off"
                 />
-                <button className="continue-button lobby-action" type="submit">
-                  JOIN ROOM <span>→</span>
+                <label htmlFor="join-player-name">YOUR PLAYER NAME</label>
+                <input
+                  id="join-player-name"
+                  className="player-name-input"
+                  type="text"
+                  maxLength={18}
+                  value={joinPlayerName}
+                  onChange={(event) => setJoinPlayerName(event.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="nickname"
+                />
+                <label>CHOOSE YOUR AVATAR</label>
+                <div className="join-avatar-picker" role="group" aria-label="Choose your avatar">
+                  {playerAvatars.map((avatar) => (
+                    <button
+                      className={`join-avatar-option ${joinPlayerAvatar === avatar ? 'selected' : ''}`}
+                      type="button"
+                      key={avatar}
+                      onClick={() => setJoinPlayerAvatar(avatar)}
+                      aria-pressed={joinPlayerAvatar === avatar}
+                      aria-label={`Choose ${avatar} avatar`}
+                    >
+                      {avatar}
+                    </button>
+                  ))}
+                </div>
+                <button className="continue-button lobby-action" type="submit" disabled={roomLoading}>
+                  {roomLoading ? 'CONNECTING...' : 'JOIN ROOM'} <span>→</span>
                 </button>
               </form>
-              <div className="lobby-note">Online room connection will be added in the next development milestone.</div>
+              <div className="lobby-note">Room codes connect through Firebase Realtime Database. Both players will see live lobby updates.</div>
             </section>
           </div>
 
