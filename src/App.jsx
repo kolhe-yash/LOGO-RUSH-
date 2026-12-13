@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useRef } from 'react'
-import { database } from './firebase'
+import { database, authReady } from './firebase'
 import { ref, set, get, update, onValue, runTransaction } from 'firebase/database'
 import './App.css'
 
@@ -433,16 +433,19 @@ function App() {
   // Listen for live updates to the currently selected Firebase room.
   useEffect(() => {
     if (!roomCode) {
-      setRoomData(null)
       return undefined
     }
 
     const roomRef = ref(database, `rooms/${roomCode}`)
-    const unsubscribe = onValue(roomRef, (snapshot) => {
-      setRoomData(snapshot.exists() ? snapshot.val() : null)
-    }, (error) => {
-      setRoomNotice(`Room connection error: ${error.message}`)
-    })
+    const unsubscribe = onValue(
+      roomRef,
+      (snapshot) => {
+        setRoomData(snapshot.exists() ? snapshot.val() : null)
+      },
+      (error) => {
+        setRoomNotice(`Room connection error: ${error.message}`)
+      }
+    )
 
     return () => unsubscribe()
   }, [roomCode])
@@ -450,12 +453,13 @@ function App() {
   // Keep the 60-second round clock synchronized using the host's Firebase start timestamp.
   useEffect(() => {
     if (roomData?.status !== 'playing' || !roomData?.match?.roundStartedAt) {
-      setMultiplayerTimeLeft(60)
       return undefined
     }
 
     const updateClock = () => {
-      const elapsed = Math.floor((Date.now() - roomData.match.roundStartedAt) / 1000)
+      const elapsed = Math.floor(
+        (Date.now() - roomData.match.roundStartedAt) / 1000
+      )
       setMultiplayerTimeLeft(Math.max(0, 60 - elapsed))
     }
 
@@ -501,6 +505,7 @@ function App() {
     setRoomNotice('')
 
     try {
+      const user = await authReady
       const characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
       let newCode = ''
       let roomExists = true
@@ -515,7 +520,12 @@ function App() {
       }
 
       const newRoom = {
-        host: { name: playerProfile.name, avatar: playerProfile.avatar, ready: true },
+        host: {
+          uid: user.uid,
+          name: playerProfile.name,
+          avatar: playerProfile.avatar,
+          ready: true,
+        },
         guest: null,
         status: 'waiting',
         createdAt: Date.now(),
@@ -550,6 +560,7 @@ function App() {
     setRoomNotice('')
 
     try {
+      const user = await authReady
       const roomRef = ref(database, `rooms/${code}`)
       const snapshot = await get(roomRef)
 
@@ -565,7 +576,12 @@ function App() {
       }
 
       await update(roomRef, {
-        guest: { name: joinPlayerName.trim(), avatar: joinPlayerAvatar, ready: true },
+        guest: {
+          uid: user.uid,
+          name: joinPlayerName.trim(),
+          avatar: joinPlayerAvatar,
+          ready: true,
+        },
         status: 'ready',
       })
       setRoomCode(code)
