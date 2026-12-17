@@ -136,7 +136,10 @@ const ACHIEVEMENTS = [
 ]
 
 function normalizeAnswer(answer) {
-  return answer.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return answer
+    .toLowerCase()
+    .trim()
+    .replace(/[’']/g, '')
 }
 
 // Shuffle logos using Fisher-Yates algorithm
@@ -449,6 +452,17 @@ function App() {
 
     return () => unsubscribe()
   }, [roomCode])
+
+  // Clear each player's local answer as soon as the shared round changes or is won.
+  // Firebase updates arrive on both clients, so this keeps both answer fields in sync.
+  useEffect(() => {
+    setMultiplayerAnswer('')
+    setMultiplayerFeedback('')
+  }, [
+    roomData?.match?.questionIndex,
+    roomData?.match?.roundWinner,
+    roomData?.status,
+  ])
 
   // Keep the 60-second round clock synchronized using the host's Firebase start timestamp.
   useEffect(() => {
